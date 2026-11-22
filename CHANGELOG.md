@@ -3,6 +3,11 @@
 All notable changes to nwdynam are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+- Help: `nwdynam.sthlp` states the definitions of the default statistics plainly: `inertia` and `recip` are 0/1 tie indicators, not event counts; `indeg` and `outdeg` count distinct actors with a tie; the closure effects count paths of tie indicators; `nodetrans`; what the weighted options change; the closure effects have no weighted form.
+
 ## [1.11.3] - 2026-12-01
 
 Help files only. No command and no result changes.
