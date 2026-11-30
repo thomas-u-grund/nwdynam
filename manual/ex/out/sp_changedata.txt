@@ -21,7 +21,7 @@
 
 . gen double tchg = 4.2
 
-. nwset label label2 newlevel, eventtime(tchg) selfloop name(levelchg)
+. nwset label label2 newlevel, eventtime(tchg) selfloop name(levelchg) dropvars
 
 . restore
 

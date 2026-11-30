@@ -58,7 +58,7 @@ keep if moved
 gen newlevel = level - 1
 gen label2 = label
 gen double tchg = 4.2
-nwset label label2 newlevel, eventtime(tchg) selfloop name(levelchg)
+nwset label label2 newlevel, eventtime(tchg) selfloop name(levelchg) dropvars
 restore
 nwset
 *# sp_change
@@ -75,7 +75,7 @@ keep if member0 == 0
 gen label2 = label
 gen double tjoin = 4.5
 gen byte joined = 1
-nwset label label2 joined, eventtime(tjoin) selfloop name(membership)
+nwset label label2 joined, eventtime(tjoin) selfloop name(membership) dropvars
 restore
 *# sp_compfit
 nwdynam mail, inertia recip indeg present(member0) compchange(membership)

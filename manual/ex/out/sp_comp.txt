@@ -28,6 +28,6 @@
 
 . gen byte joined = 1
 
-. nwset label label2 joined, eventtime(tjoin) selfloop name(membership)
+. nwset label label2 joined, eventtime(tjoin) selfloop name(membership) dropvars
 
 . restore

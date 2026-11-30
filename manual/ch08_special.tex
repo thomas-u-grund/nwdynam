@@ -6,9 +6,11 @@ Three features need data of their own. Each follows \goldfish{} and has its own 
 
 A covariate may change while the events happen, as in \goldfish{} (attribute change events linked to the nodes with \texttt{linkEvents()}). The values in the dataset are the values \emph{at the start} of the log; the changes are an event list of their own, declared with \texttt{nwset} as an event network whose events name one actor (sender and receiver are the same actor, \opt{selfloop}) and carry the new value of the covariate as the event value:
 \begin{lstlisting}
-. nwset label label2 newlevel, eventtime(tchg) selfloop name(levelchg)
+. nwset label label2 newlevel, eventtime(tchg) selfloop name(levelchg) dropvars
 . nwdynam mail, inertia alter(level) change(level levelchg)
 \end{lstlisting}
+The option \texttt{dropvars} (core 3.39.0 or later) is needed when the data in memory have unsaved changes: \texttt{nwset} replaces them with the data of the nodes, and without the option it stops rather than lose the other variables. Save such data first, or build the change network between \texttt{preserve} and \texttt{restore}, as the example of Section~\ref{sec:ex_special} does.
+
 (\texttt{label2} is a copy of the actor variable.) \opt{change()} takes pairs of a covariate variable of the dataset and the name of its change network; several covariates change with \opt{change(floor floorchg grade gradechg)}. The variable must be used by \opt{same()}, \opt{diff()}, \opt{sim()}, \opt{ego()}, \opt{alter()}, \opt{tertius()} or \opt{egoalterint()}; every effect that reads it then sees the value that holds at the time of each event, in all sub-models (also with \opt{intercept}).
 \begin{itemize}[nosep]
   \item Actors are matched by label; an actor of the change network that is not an actor of the fitted network stops the command with error 198. The change events need not be sorted, and a covariate is changed by one network.
@@ -27,7 +29,7 @@ As in \goldfish{} (the node attribute \texttt{present}), actors may join or leav
   \item[\opt{compchange(net)}] An event network declared with \texttt{nwset} that holds the joins and the leaves, one actor per event (sender and receiver are the same actor), with the new presence as the event value: 1 the actor joins, 0 the actor leaves.
 \end{description}
 \begin{lstlisting}
-. nwset label label2 joined, eventtime(tjoin) selfloop name(membership)
+. nwset label label2 joined, eventtime(tjoin) selfloop name(membership) dropvars
 . nwdynam mail, inertia indeg present(member0) compchange(membership)
 \end{lstlisting}
 \begin{itemize}[nosep]
