@@ -1,7 +1,8 @@
 {smcl}
-{* *! version 1.11.2  26nov2026 author: Thomas Grund}{...}
+{* *! version 1.11.3  01dec2026 author: Thomas Grund}{...}
 {marker topic}
 {helpb nwtopical##analysis_dynamicmodels:[NW-2.6.8] Dynamic & Event-Based Models}
+
 
 {title:Title}
 
@@ -184,9 +185,9 @@ risks hazard variant instead - see its own paragraph below.
 network via {help nwset}'s {opt eventtime(varname)} option; it must be directed (or two-mode) for the choice and rate
 sub-models and undirected for {opt submodel(choice_coordination)}:
 
-	{cmd:. nwset sender receiver, eventtime(t) directed name(mynet)}
-	{cmd:. nwdynam mynet}
-	{cmd:. nwdynam mynet, submodel(rate)}
+	{cmd:nwset sender receiver, eventtime(t) directed name(mynet)}
+	{cmd:nwdynam mynet}
+	{cmd:nwdynam mynet, submodel(rate)}
 
 {pstd}
 {opt intercept} requests goldfish's own genuinely continuous-time
@@ -213,9 +214,9 @@ with {opt intercept}; only a {opt change()} of the {opt tertius()} variable toge
 {opt tertiuswindow()} and {opt intercept} is not available, because {cmd:goldfish} orders such a change and
 the expiry of the window in a way that this command does not reproduce.
 
-	{cmd:. nwdynam mynet, submodel(rate) intercept indeg}
-	{cmd:. nwdynam mynet, submodel(rate) intercept outdeg ego(dept)}
-	{cmd:. nwdynam mynet, submodel(rate) intercept weightedoutdeg}
+	{cmd:nwdynam mynet, submodel(rate) intercept indeg}
+	{cmd:nwdynam mynet, submodel(rate) intercept outdeg ego(dept)}
+	{cmd:nwdynam mynet, submodel(rate) intercept weightedoutdeg}
 
 {pstd}
 {bf:submodel(choice_coordination)} is goldfish's own THIRD sub-model (Stadtfeld, Hollway & Block
@@ -226,8 +227,8 @@ plays a privileged sender/receiver role (e.g. treaty formation, co-authorship). 
 UNDIRECTED, one-mode network - the opposite of {opt submodel(choice)} and {opt submodel(rate)}'s own
 directed-only requirement:
 
-	{cmd:. nwset sender receiver, undirected eventtime(t) name(mynet)}
-	{cmd:. nwdynam mynet, submodel(choice_coordination)}
+	{cmd:nwset sender receiver, undirected eventtime(t) name(mynet)}
+	{cmd:nwdynam mynet, submodel(choice_coordination)}
 
 {pstd}
 Mechanically, for each event, {cmd:nwdynam} computes an ordinary choice-submodel probability in
@@ -252,14 +253,14 @@ not register a {cmd:choice_coordination} version of them at all; {opt ego()} bec
 and two-mode networks are not supported for {opt submodel(choice_coordination)}; {opt inertiawindow()},
 {opt indegwindow()}, {opt tertiuswindow()}, {opt weightedinertia} and {opt weightedindeg} are.
 
-	{cmd:. nwdynam mynet, submodel(choice_coordination) inertia}
-	{cmd:. nwload mynet, xvars}
-	{cmd:. gen dept = ...}
-	{cmd:. nwdynam mynet, submodel(choice_coordination) inertia same(dept)}
-	{cmd:. nwdynam mynet, submodel(choice_coordination) nodetrans trans}
-	{cmd:. nwdynam mynet, submodel(choice_coordination) tertius(dept) four}
-	{cmd:. gen dept2 = ...}
-	{cmd:. nwdynam mynet, submodel(choice_coordination) egoalterint(dept dept2)}
+	{cmd:nwdynam mynet, submodel(choice_coordination) inertia}
+	{cmd:nwload mynet, xvars}
+	{cmd:gen dept = ...}
+	{cmd:nwdynam mynet, submodel(choice_coordination) inertia same(dept)}
+	{cmd:nwdynam mynet, submodel(choice_coordination) nodetrans trans}
+	{cmd:nwdynam mynet, submodel(choice_coordination) tertius(dept) four}
+	{cmd:gen dept2 = ...}
+	{cmd:nwdynam mynet, submodel(choice_coordination) egoalterint(dept dept2)}
 
 {pstd}
 {bf:Two-mode (bipartite) networks} are supported with these effects: {opt inertia}, {opt indeg}, {opt alter()}, {opt four},
@@ -267,8 +268,8 @@ and two-mode networks are not supported for {opt submodel(choice_coordination)};
 all verified to match {cmd:goldfish} on random event logs. Declare the network via {help nwset}'s
 {opt twomode} option combined with {opt eventtime()}:
 
-	{cmd:. nwset sender receiver, twomode eventtime(t) name(mynet)}
-	{cmd:. nwdynam mynet}
+	{cmd:nwset sender receiver, twomode eventtime(t) name(mynet)}
+	{cmd:nwdynam mynet}
 
 {pstd}
 {cmd:nwdynam} requires every event's sender to be mode 1 and receiver to be mode 2 (never the
@@ -304,11 +305,11 @@ and name it in {opt oppframe(framename)}: the covariates stay in the dataset in 
 {opt opportunities()} are read from the frame. Without {opt oppframe()} the combination stops with error 198.
 {opt change()} together with {opt opportunities()} also needs {opt oppframe()}.
 
-	{cmd:. frame create opps}
-	{cmd:. frame opps: use opportunities, clear}
-	{cmd:. nwdynam mynet, inertia same(dept) opportunities(evvar actvar) oppframe(opps)}
+	{cmd:frame create opps}
+	{cmd:frame opps: use opportunities, clear}
+	{cmd:nwdynam mynet, inertia same(dept) opportunities(evvar actvar) oppframe(opps)}
 
-	{cmd:. nwdynam mynet, inertia opportunities(evvar actvar)}
+	{cmd:nwdynam mynet, inertia opportunities(evvar actvar)}
 
 {pstd}
 {opt tie(netname)} reads whether a tie exists in ANOTHER, already-declared network (a tie is present when its value is greater than 0;
@@ -321,10 +322,10 @@ to the actors of the fitted network by label). Valid under {opt submodel(choice)
 {cmd:goldfish}'s own effect table; rejected under {opt submodel(rate)}. The value of the tie, a window and {opt ignorerep} are options of the
 term {cmd:tie()} in {opt netterms()}, see {bf:Effects on other networks}.
 
-	{cmd:. nwset, mat(staticmat) name(covnet) directed}
-	{cmd:. nwdynam mynet, tie(covnet)}
-	{cmd:. nwdynam mynet, inertia tie(covnet)}
-	{cmd:. nwdynam treaties, submodel(choice_coordination) tie(covnet)}
+	{cmd:nwset, mat(staticmat) name(covnet) directed}
+	{cmd:nwdynam mynet, tie(covnet)}
+	{cmd:nwdynam mynet, inertia tie(covnet)}
+	{cmd:nwdynam treaties, submodel(choice_coordination) tie(covnet)}
 
 {pstd}
 {bf:Effect selection}: each sub-model has a fixed roster of effects, documented below. By default
@@ -450,9 +451,9 @@ sub-model-specific). {opt tertiuswindow(#)} limits {opt tertius()} to the ties o
 (all three sub-models). All windows are fully independent of each other - a model can use different
 values for each.
 
-	{cmd:. nwdynam mynet, inertiawindow(604800)}
-	{cmd:. nwdynam mynet, inertiawindow(604800) recipwindow(86400)}
-	{cmd:. nwdynam mynet, submodel(rate) indegwindow(604800) outdegwindow(86400)}
+	{cmd:nwdynam mynet, inertiawindow(604800)}
+	{cmd:nwdynam mynet, inertiawindow(604800) recipwindow(86400)}
+	{cmd:nwdynam mynet, submodel(rate) indegwindow(604800) outdegwindow(86400)}
 
 {pstd}
 {bf:Weighted effects}: by default {opt inertia}, {opt recip}, {opt indeg}, and {opt outdeg} each
@@ -467,10 +468,10 @@ it to the tie value. {opt weightedindeg} and {opt weightedoutdeg} apply under BO
 {opt submodel(choice_coordination)} {opt weightedinertia} and {opt weightedindeg} are available. A weighted effect combined with that same effect's
 window uses the summed value of the events within the window, as in {cmd:goldfish}.
 
-	{cmd:. nwdynam mynet, weightedinertia}
-	{cmd:. nwdynam mynet, weightedinertia weightedrecip}
-	{cmd:. nwdynam mynet, submodel(rate) weightedindeg weightedoutdeg}
-	{cmd:. nwdynam mynet, weightedinertia inertiawindow(604800)}
+	{cmd:nwdynam mynet, weightedinertia}
+	{cmd:nwdynam mynet, weightedinertia weightedrecip}
+	{cmd:nwdynam mynet, submodel(rate) weightedindeg weightedoutdeg}
+	{cmd:nwdynam mynet, weightedinertia inertiawindow(604800)}
 
 {pstd}
 {opt same()}, {opt diff()}, {opt sim()}, {opt ego()}, {opt alter()}, and {opt egoalterint()} have
@@ -493,9 +494,9 @@ exactly one row. Without {bf:_nwnode} the dataset must have exactly one row per 
 {it:netname}'s own actor order. A missing covariate value is refused (error 416). Use
 {help nwload}'s {opt xvars} option first:
 
-	{cmd:. nwload mynet, xvars}
-	{cmd:. gen floor = ...}
-	{cmd:. nwdynam mynet, same(floor)}
+	{cmd:nwload mynet, xvars}
+	{cmd:gen floor = ...}
+	{cmd:nwdynam mynet, same(floor)}
 
 {pstd}
 Every effect is evaluated fresh at each event from the event history strictly prior to that
@@ -539,10 +540,10 @@ Events of other networks at the time of an event of the dependent network are se
 {cmd:goldfish} starts the statistic at 0 whatever the network holds at the start, and so does {cmd:nwdynam}. The terms are not
 available for two-mode networks, with {opt submodel(rate)} or for a covariate with {opt change()}.
 
-	{cmd:. nwdynam chat, inertia netterms(tie(advice) trans(advice))}
-	{cmd:. nwdynam chat, inertia netterms(tie(advice, weighted window(30)) mixedtrans(chat advice))}
-	{cmd:. nwdynam chat, inertia netterms(tertiusdiff(dept) four(advice, ignorerep))}
-	{cmd:. nwdynam chat, indeg trans ignorerep(trans)}
+	{cmd:nwdynam chat, inertia netterms(tie(advice) trans(advice))}
+	{cmd:nwdynam chat, inertia netterms(tie(advice, weighted window(30)) mixedtrans(chat advice))}
+	{cmd:nwdynam chat, inertia netterms(tertiusdiff(dept) four(advice, ignorerep))}
+	{cmd:nwdynam chat, indeg trans ignorerep(trans)}
 
 {marker tvc}{...}
 {pstd}
@@ -552,13 +553,13 @@ values at the start of the log; the changes are an event list of their own, decl
 an event network whose events name one actor (sender and receiver are the same actor) and carry the new
 value of the covariate as the event value:
 
-	{cmd:. nwload mynet, xvars}
-	{cmd:. preserve}
-	{cmd:. use floorchanges, clear}                   // variables: id, time, newfloor
-	{cmd:. gen id2 = id}
-	{cmd:. nwset id id2 newfloor, eventtime(time) selfloop name(floorchg)}
-	{cmd:. restore}
-	{cmd:. nwdynam mynet, inertia same(floor) change(floor floorchg)}
+	{cmd:nwload mynet, xvars}
+	{cmd:preserve}
+	{cmd:use floorchanges, clear}                   // variables: id, time, newfloor
+	{cmd:gen id2 = id}
+	{cmd:nwset id id2 newfloor, eventtime(time) selfloop name(floorchg)}
+	{cmd:restore}
+	{cmd:nwdynam mynet, inertia same(floor) change(floor floorchg)}
 
 {pstd}
 {opt change()} takes pairs of a covariate variable of the dataset and the name of its change network; several
@@ -600,8 +601,8 @@ actor, matched like the covariates; the default is that everybody is present). {
 declared with {help nwset} that holds the joins and leaves, one actor per event (sender and receiver are the same actor) and the
 new presence as the event value, 1 = the actor joins, 0 = the actor leaves:
 
-	{cmd:. nwset id id2 joined, eventtime(time) selfloop name(membership)}     // id2 = copy of id, joined = 1 or 0
-	{cmd:. nwdynam mynet, inertia indeg present(member0) compchange(membership)}
+	{cmd:nwset id id2 joined, eventtime(time) selfloop name(membership)}     // id2 = copy of id, joined = 1 or 0
+	{cmd:nwdynam mynet, inertia indeg present(member0) compchange(membership)}
 
 {pstd}
 A change takes effect for the events at its time and after it: an actor who joins at exactly the time of an event can take part
@@ -642,35 +643,27 @@ If the plugin file of your platform is not installed, {cmd:nwdynam} stops with r
 missing; if the installed plugin is older than the {cmd:.ado} files (or cannot be loaded), it stops with return code 3495.
 Reinstall the package with {bf:net install nwdynam, replace} (and restart Stata) in both cases.
 
-{pstd}
-If the Mata library of nwdynam (lnwdynam.mlib) does not load in your Stata (for example r(3499) because it was built by a newer Stata than yours), build it with your own Stata:
-{cmd:nwinstall, buildmata(nwdynam)} fetches the Mata source, compiles it and installs the library; restart Stata afterwards.
-The build clears the data and the Mata objects in memory. See {help nwinstall##buildmata:nwinstall}.
-
 
 {title:Examples}
 
-{pstd}Fit a DyNAM choice sub-model on a small event log:{p_end}
+{pstd}Fit a DyNAM choice sub-model on a made-up log of 200 events among eight actors, in which some events repeat an earlier pair and some answer the event before:{p_end}
 
+	{cmd:. nwclear}
 	{cmd:. clear}
-	{cmd:. input sender receiver t}
-	{cmd:. 1 2 1}
-	{cmd:. 1 3 2}
-	{cmd:. 2 1 3}
-	{cmd:. 1 2 4}
-	{cmd:. 3 2 5}
-	{cmd:. 2 3 6}
-	{cmd:. 1 3 7}
-	{cmd:. 3 1 8}
-	{cmd:. 2 1 9}
-	{cmd:. 1 3 10}
-	{cmd:. end}
+	{cmd:. set seed 3}
+	{cmd:. set obs 200}
+	{cmd:. generate t = _n}
+	{cmd:. generate sender = 1 + floor(8 * runiform())}
+	{cmd:. generate receiver = 1 + mod(sender + floor(7 * runiform()), 8)}
+	{cmd:. generate u = runiform()}
+	{cmd:. replace sender = sender[_n-5] if u < 0.3 & _n > 5}
+	{cmd:. replace receiver = receiver[_n-5] if u < 0.3 & _n > 5}
+	{cmd:. generate s = sender}
+	{cmd:. replace sender = receiver[_n-1] if u > 0.8 & _n > 1}
+	{cmd:. replace receiver = s[_n-1] if u > 0.8 & _n > 1}
+	{cmd:. drop u s}
 	{cmd:. nwset sender receiver, eventtime(t) directed name(chat)}
 	{cmd:. nwdynam chat}
-
-{pstd}
-(a handful of events on very few actors, as above, has too little information to pin down the
-coefficients precisely - wide confidence intervals in this toy example are expected){p_end}
 
 {pstd}Fit the rate sub-model on the same event log:{p_end}
 
@@ -683,7 +676,7 @@ coefficients precisely - wide confidence intervals in this toy example are expec
 {pstd}Add a homophily effect alongside the structural effects:{p_end}
 
 	{cmd:. nwload chat, xvars}
-	{cmd:. gen dept = _n <= 5}
+	{cmd:. generate dept = _n <= 4}
 	{cmd:. nwdynam chat, inertia recip indeg same(dept)}
 
 {pstd}Does a per-actor covariate on its own predict how often an actor initiates the next event:{p_end}
@@ -729,36 +722,43 @@ chosen:{p_end}
 
 {pstd}Does the sender's own department moderate how much the candidate's own department matters:{p_end}
 
-	{cmd:. nwdynam chat, alter(dept) egoalterint(dept dept)}
+	{cmd:. generate age = 20 + mod(7 * _n, 13)}
+	{cmd:. nwdynam chat, alter(age) egoalterint(dept dept)}
 
 {pstd}Restrict the candidate risk set to only those actors actually available at each event (a
-dataset with one row per event/available-actor pair, event sequence numbers 1-10, actor IDs 1-3
-matching {cmd:chat}'s own three actors):{p_end}
+dataset with one row per event and available actor, here event numbers 1-200 and actor numbers 1-8; all
+eight actors are available at every event):{p_end}
 
 	{cmd:. clear}
-	{cmd:. input evvar actvar}
-	{cmd:. 1 1}
-	{cmd:. 1 2}
-	{cmd:. 2 2}
-	{cmd:. 2 3}
-	{cmd:. (one row per event/available-actor pair, continuing through event 10)}
-	{cmd:. end}
+	{cmd:. set obs 1600}
+	{cmd:. generate evvar = ceil(_n / 8)}
+	{cmd:. generate actvar = mod(_n - 1, 8) + 1}
 	{cmd:. nwdynam chat, inertia opportunities(evvar actvar)}
 
 {pstd}Fit the choice_coordination sub-model on an UNDIRECTED event log (a coordination/mutual-tie
 network - {opt submodel(choice_coordination)} requires {opt nwset ..., undirected}):{p_end}
 
+	{cmd:. clear}
+	{cmd:. set seed 4}
+	{cmd:. set obs 200}
+	{cmd:. generate t = _n}
+	{cmd:. generate sender = 1 + floor(8 * runiform())}
+	{cmd:. generate receiver = 1 + mod(sender + floor(7 * runiform()), 8)}
+	{cmd:. generate u = runiform()}
+	{cmd:. replace sender = sender[_n-5] if u < 0.4 & _n > 5}
+	{cmd:. replace receiver = receiver[_n-5] if u < 0.4 & _n > 5}
+	{cmd:. drop u}
 	{cmd:. nwset sender receiver, undirected eventtime(t) name(treaties)}
-	{cmd:. nwdynam treaties, submodel(choice_coordination)}
+	{cmd:. nwdynam treaties, submodel(choice_coordination) inertia}
 	{cmd:. nwload treaties, xvars}
-	{cmd:. gen dept = ...}
+	{cmd:. generate dept = _n <= 4}
 	{cmd:. nwdynam treaties, submodel(choice_coordination) inertia same(dept)}
 
 {pstd}Does whether two actors already have a formal agreement in a SEPARATE, static network
-predict a tie in {cmd:chat}, alongside {opt inertia} ({it:covnet} declared from a Stata matrix,
-same actor count and order as {cmd:chat}):{p_end}
+predict a tie in {cmd:chat}, alongside {opt inertia} ({it:covnet} is a made-up network with
+the same actors in the same order as {cmd:chat}):{p_end}
 
-	{cmd:. nwset, mat((0,1,1\1,0,0\1,0,0)) name(covnet) directed labs(A,B,C)}
+	{cmd:. nwrandom 8, prob(0.3) name(covnet)}
 	{cmd:. nwdynam chat, inertia tie(covnet)}
 
 {pstd}Fit the genuinely continuous-time WITH-INTERCEPT rate sub-model, sensitive to the real
@@ -799,6 +799,35 @@ elapsed time between events, not just their order (combining {opt intercept} wit
 {synopt:{bf:e(V)}}variance-covariance matrix (observed information){p_end}
 
 
+{marker plugin}{...}
+{title:Compiled plugin and Mata library}
+
+{pstd}
+{cmd:net install} installs the compiled plugins (macOS, Linux and Windows) and the compiled Mata library of {cmd:nwdynam}.
+
+{pstd}
+{bf:Plugin.} If the plugin of your platform is missing, older than the {cmd:.ado} files or does not work on your computer, compile it there with
+{cmd:nwinstall, buildplugin(nwdynam)}. It fetches the C source, compiles it with the C compiler of your computer (macOS, Linux and Windows) and installs the
+plugin. Restart Stata afterwards. {help nwinstall##buildplugin:nwinstall} says which compiler is needed. The C source also comes with
+{cmd:net get nwdynam, from(https://raw.githubusercontent.com/thomas-u-grund/nwdynam/main)}, which copies it into the current directory, and is in the folder
+{cmd:native/} of the repository at {browse "https://github.com/thomas-u-grund/nwdynam"}.
+
+{pstd}
+{bf:Mata library.} If the Mata library of {cmd:nwdynam} (lnwdynam.mlib) does not load in your Stata, for example with r(3499) because a newer Stata built it,
+build it with your own Stata: {cmd:nwinstall, buildmata(nwdynam)}. Restart Stata afterwards. The library is compiled against the core library, so if the core
+library does not load either, use {cmd:nwinstall, buildmata(all)}. The build clears the data and the Mata objects in memory. See {help nwinstall##buildmata:nwinstall}.
+
+
+{marker manual}{...}
+{title:Manual}
+
+{pstd}
+A user manual (PDF in the {cmd:manual} folder of the package source) is archived at Zenodo, {browse "https://doi.org/10.5281/zenodo.24398099":doi:10.5281/zenodo.24398099}, all versions. Please cite it by that address and report the package version printed by {cmd:nwdynam version}.
+{p_end}
+
+
+{marker version}{...}
+{marker provenance}{...}
 {title:Version}
 
 {p 8 17 2}
@@ -813,26 +842,16 @@ produced the results is in {cmd:e(version)}; quote it when reporting an analysis
 {p_end}
 
 
-{title:Manual}
+{title:Author}
 
 {pstd}
-A user manual (PDF in the {cmd:manual} folder of the package source) is archived at Zenodo, {browse "https://doi.org/10.5281/zenodo.24398099":doi:10.5281/zenodo.24398099}, all versions. Please cite it by that address and report the package version printed by {cmd:nwdynam version}.
-{p_end}
+Thomas U. Grund, RWTH Aachen University{break}
+{browse "https://github.com/thomas-u-grund/nwdynam"}
 
 
 {title:Also see}
 
 {p 4 14 2}Help: {help nwdynam_estat}, {help nwset}, {help nwattime}, {help nwrem}, {help nwergm}, {help nwsaom}{p_end}
 
-{pstd}
-The C source of the plugin comes with the package: {cmd:net get nwdynam, from(https://raw.githubusercontent.com/thomas-u-grund/nwdynam/main)}
-copies it into the current directory, together with a file that explains how to build the plugin; it is also in the folder
-{cmd:native/} of the repository at {browse "https://github.com/thomas-u-grund/nwdynam"}. {cmd:net install} installs the compiled plugins only.
-
-{pstd}
-If the plugin of your platform is missing (r(601)), older than the {cmd:.ado} files (r(3495)) or does not work on your computer, compile it there:
-{cmd:nwinstall, buildplugin(nwdynam)} fetches the source, compiles it with the compiler of your computer (macOS and Linux; a C compiler and
-{cmd:make} are needed) and installs the plugin; restart Stata afterwards. See {help nwinstall##buildplugin:nwinstall}.
-
 {hline}
-{pstd}{it:nwdynam version 1.11.2, 26 November 2026}{p_end}{* nwversion}
+{pstd}{it:nwdynam version 1.11.3, 1 December 2026}{p_end}{* nwversion}

@@ -1,7 +1,8 @@
 {smcl}
-{* *! version 1.11.2  26nov2026 author: Thomas Grund}{...}
+{* *! version 1.11.3  01dec2026 author: Thomas Grund}{...}
 {marker topic}
 {helpb nwtopical##analysis_dynamicmodels:[NW-2.6.8] Dynamic & Event-Based Models}
+
 
 {title:Title}
 
@@ -122,6 +123,22 @@ Both commands need the sub-model they are made for (error 198 otherwise) and the
 
 {title:Examples}
 
+{pstd}A made-up log of 200 events among eight actors:{p_end}
+{phang2}{cmd:. nwclear}{p_end}
+{phang2}{cmd:. clear}{p_end}
+{phang2}{cmd:. set seed 3}{p_end}
+{phang2}{cmd:. set obs 200}{p_end}
+{phang2}{cmd:. generate t = _n}{p_end}
+{phang2}{cmd:. generate sender = 1 + floor(8 * runiform())}{p_end}
+{phang2}{cmd:. generate receiver = 1 + mod(sender + floor(7 * runiform()), 8)}{p_end}
+{phang2}{cmd:. generate u = runiform()}{p_end}
+{phang2}{cmd:. replace sender = sender[_n-5] if u < 0.3 & _n > 5}{p_end}
+{phang2}{cmd:. replace receiver = receiver[_n-5] if u < 0.3 & _n > 5}{p_end}
+{phang2}{cmd:. generate s = sender}{p_end}
+{phang2}{cmd:. replace sender = receiver[_n-1] if u > 0.8 & _n > 1}{p_end}
+{phang2}{cmd:. replace receiver = s[_n-1] if u > 0.8 & _n > 1}{p_end}
+{phang2}{cmd:. drop u s}{p_end}
+{phang2}{cmd:. nwset sender receiver, eventtime(t) directed name(toy)}{p_end}
 {phang2}{cmd:. nwdynam toy, submodel(choice) inertia}{p_end}
 {phang2}{cmd:. estat choiceplot, topk(1 3 5) title("Rank of the realised receiver") export(choice.png, width(900))}{p_end}
 {phang2}{cmd:. estat outliers, method(iqr) parameter(1) plot saving(outliers) ylabel(, angle(0))}{p_end}
@@ -146,9 +163,15 @@ The frame has event, origevent (the row of the event in the data), time, sender,
 {pstd}{cmd:estat changepoints}: {bf:r(n_cpts)}, {bf:r(N)}, {bf:r(window)}, {bf:r(method)}, {bf:r(moment)} and the row vector {bf:r(cpts)} with the last event of every regime (the last entry is always the number of events, as in the R package).{p_end}
 
 
+{title:Compiled plugin, manual and version}
+
+{pstd}
+See {help nwdynam##plugin:compiled plugin and Mata library}, {help nwdynam##manual:manual} and {help nwdynam##version:version} in {help nwdynam}.
+
+
 {title:Also see}
 
 {p 4 14 2}Help: {help nwdynam}{p_end}
 
 {hline}
-{pstd}{it:nwdynam version 1.11.2, 26 November 2026}{p_end}{* nwversion}
+{pstd}{it:nwdynam version 1.11.3, 1 December 2026}{p_end}{* nwversion}
