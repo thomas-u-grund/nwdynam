@@ -505,6 +505,13 @@ program nwdynam, eclass
 	tempname __nwdynam_xt __nwdynam_XL __nwdynam_XA
 	local __nwdynam_nxt = 0
 	capture mata: mata drop __nwdynam_xblob
+	if `"`tie'"' != "" & "`submodel'" != "rate" & "`is2mode'" != "true" {
+		_nwsyntax `tie', other(__nwdynam_tienet_) max(1)
+		if "`__nwdynam_tienet_istemporal'" == "true" {
+			local netterms `"tie(`tie') `netterms'"'
+			local tie ""
+		}
+	}
 	capture scalar drop __nwdynam_xnew
 	// totaldeg, the decay options and recency(): effects of the choice sub-model computed from the events of the network itself
 	if "`totaldeg'" != "" & "`is2mode'" == "true" {
