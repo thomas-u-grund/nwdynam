@@ -43,7 +43,7 @@ program nwdynam, eclass
 			exit
 		}
 	}
-	syntax [anything(name=netname)] [, SUBMODEL(string) INERTIA RECIP INDEG OUTDEG TRANS CYCLE COMMONSENDER COMMONRECEIVER FOUR NODETRANS SAME(varname numeric) DIFF(varname numeric) SIM(varname numeric) EGO(varname numeric) ALTER(varname numeric) TERTIUS(varname numeric) EGOALTERINT(varlist min=2 max=2) INERTIAWINDOW(string) RECIPWINDOW(string) INDEGWINDOW(string) OUTDEGWINDOW(string) TERTIUSWINDOW(string) WEIGHTEDINERTIA WEIGHTEDRECIP WEIGHTEDINDEG WEIGHTEDOUTDEG OPPORTUNITIES(string) TIE(string) CHange(string) INCREMENT PResent(varname numeric) COMPchange(string) OPPFRAME(string) NETTERMS(string asis) IGNOREREP(string) INTERCEPT SEED(string) SEQUENTIAL *]
+	syntax [anything(name=netname)] [, SUBMODEL(string) INERTIA RECIP INDEG OUTDEG TRANS CYCLE COMMONSENDER COMMONRECEIVER FOUR NODETRANS SAME(varname numeric) DIFF(varname numeric) SIM(varname numeric) EGO(varname numeric) ALTER(varname numeric) TERTIUS(varname numeric) EGOALTERINT(varlist min=2 max=2) INERTIAWINDOW(string) RECIPWINDOW(string) INDEGWINDOW(string) OUTDEGWINDOW(string) TERTIUSWINDOW(string) WEIGHTEDINERTIA WEIGHTEDRECIP WEIGHTEDINDEG WEIGHTEDOUTDEG OPPORTUNITIES(string) TIE(string) CHange(string) INCREMENT PResent(varname numeric) COMPchange(string) OPPFRAME(string) NETTERMS(string asis) CONTROLS(string) TOTALDEG INERTIADECAY(string) RECIPDECAY(string) INDEGDECAY(string) OUTDEGDECAY(string) RECENCY(string) IGNOREREP(string) INTERCEPT SEED(string) SEQUENTIAL *]
 	// display options of the coefficient table (ci, level(), noci, nopvalues, cformat(), ...); any other option is
 	// refused here with Stata's usual message
 	local __tabopts `"`options'"'
@@ -346,7 +346,7 @@ program nwdynam, eclass
 		// structural reason as inertia/recip/same/diff/sim - see
 		// unw_dynam.do's own header comment); `tertius()' - like
 		// `indeg'/`outdeg'/`nodetrans' - is valid under BOTH sub-models.
-		local __nwdynam_effnames "inertia recip indeg same diff sim alter outdeg trans cycle commonsender commonreceiver four nodetrans egoalterint tertius tie"
+		local __nwdynam_effnames "inertia recip indeg same diff sim alter outdeg trans cycle commonsender commonreceiver four nodetrans egoalterint tertius tie totaldeg"
 		local __nwdynam_defaulteffs "inertia recip indeg"
 	}
 	else if "`submodel'" == "rate" {
@@ -354,7 +354,7 @@ program nwdynam, eclass
 			di as error "{p 0 0 2}inertia/recip/same()/diff()/sim()/alter()/trans/cycle/commonsender/commonreceiver/four/egoalterint()/tie() are choice sub-model effects ({bf:submodel(choice)}), not available with submodel(rate) - see {help nwdynam}.{p_end}"
 			error 198
 		}
-		local __nwdynam_effnames "indeg outdeg ego nodetrans tertius"
+		local __nwdynam_effnames "indeg outdeg ego nodetrans tertius totaldeg recencysendsender recencyreceivesender"
 		local __nwdynam_defaulteffs "indeg outdeg"
 	}
 	else {
@@ -379,8 +379,8 @@ program nwdynam, eclass
 		// effect, so `S_tie' is literally `tiemat' itself) complete this
 		// engine's own currently-wired effect set. `tertiusDiff'/
 		// `mixedTrans' are terms of netterms().
-		if "`recip'`outdeg'`cycle'`commonsender'`commonreceiver'`ego'" != "" {
-			di as error "{p 0 0 2}recip/outdeg/cycle/commonsender/commonreceiver/ego() are not available with submodel(choice_coordination) - only inertia/indeg/same()/diff()/sim()/alter()/nodetrans/trans/tertius()/four/egoalterint()/tie() are wired for this sub-model so far (tertiusdiff and mixedtrans are terms of netterms()) - see {help nwdynam}.{p_end}"
+		if "`recip'`outdeg'`cycle'`commonsender'`commonreceiver'`ego'`totaldeg'" != "" {
+			di as error "{p 0 0 2}recip/outdeg/cycle/commonsender/commonreceiver/ego()/totaldeg are not available with submodel(choice_coordination) - only inertia/indeg/same()/diff()/sim()/alter()/nodetrans/trans/tertius()/four/egoalterint()/tie() are wired for this sub-model so far (tertiusdiff and mixedtrans are terms of netterms()) - see {help nwdynam}.{p_end}"
 			error 198
 		}
 		local __nwdynam_effnames "inertia indeg same diff sim alter nodetrans trans tertius four egoalterint tie"
@@ -505,11 +505,53 @@ program nwdynam, eclass
 	tempname __nwdynam_xt __nwdynam_XL __nwdynam_XA
 	local __nwdynam_nxt = 0
 	capture mata: mata drop __nwdynam_xblob
-	if `"`tie'"' != "" & "`submodel'" != "rate" & "`is2mode'" != "true" {
-		_nwsyntax `tie', other(__nwdynam_tienet_) max(1)
-		if "`__nwdynam_tienet_istemporal'" == "true" {
-			local netterms `"tie(`tie') `netterms'"'
-			local tie ""
+	capture scalar drop __nwdynam_xnew
+	// totaldeg, the decay options and recency(): effects of the choice sub-model computed from the events of the network itself
+	if "`totaldeg'" != "" & "`is2mode'" == "true" {
+		di as error "{p 0 0 2}totaldeg is not available for two-mode (bipartite) networks: the in- and the out-degree of an actor are never both defined there.{p_end}"
+		error 198
+	}
+	if `"`inertiadecay'`recipdecay'`indegdecay'`outdegdecay'"' != "" {
+		if "`submodel'" != "choice" | "`is2mode'" == "true" {
+			di as error "{p 0 0 2}inertiadecay(), recipdecay(), indegdecay() and outdegdecay() are effects of submodel(choice) of a one-mode network.{p_end}"
+			error 198
+		}
+		foreach __nwdynam_dk in inertia recip indeg outdeg {
+			if `"``__nwdynam_dk'decay'"' != "" {
+				capture confirm number ``__nwdynam_dk'decay'
+				if _rc | real(`"``__nwdynam_dk'decay'"') <= 0 {
+					di as error "{p 0 0 2}`__nwdynam_dk'decay() takes the half-life, a positive number in the time units of the network: an event that long ago counts half as much.{p_end}"
+					error 198
+				}
+				local netterms `"decay`__nwdynam_dk'(`netname', halflife(``__nwdynam_dk'decay')) `netterms'"'
+			}
+		}
+	}
+	if `"`recency'"' != "" {
+		if "`is2mode'" == "true" | "`submodel'" == "choice_coordination" {
+			di as error "{p 0 0 2}recency() is available for submodel(choice) and submodel(rate) of a one-mode network.{p_end}"
+			error 198
+		}
+		if "`submodel'" == "rate" & "`intercept'" != "" {
+			di as error "{p 0 0 2}recency() is not available for submodel(rate) with intercept: the statistic changes with the time within an interval.{p_end}"
+			error 198
+		}
+		foreach __nwdynam_rk of local recency {
+			local __nwdynam_rk = lower("`__nwdynam_rk'")
+			if "`submodel'" == "choice" {
+				if !inlist("`__nwdynam_rk'", "continue", "sendreceiver", "receivereceiver") {
+					di as error "{p 0 0 2}recency(): {bf:`__nwdynam_rk'} is not a recency effect of submodel(choice); the choices are continue, sendreceiver and receivereceiver (the other two are the same for every candidate).{p_end}"
+					error 198
+				}
+				local netterms `"recency`__nwdynam_rk'(`netname') `netterms'"'
+			}
+			else {
+				if !inlist("`__nwdynam_rk'", "sendsender", "receivesender") {
+					di as error "{p 0 0 2}recency(): {bf:`__nwdynam_rk'} is not a recency effect of submodel(rate); the choices are sendsender and receivesender.{p_end}"
+					error 198
+				}
+				local recency`__nwdynam_rk' "recency`__nwdynam_rk'"
+			}
 		}
 	}
 	if `"`netterms'"' != "" {
@@ -701,6 +743,17 @@ program nwdynam, eclass
 		}
 	}
 
+	if "`controls'" != "" {
+		if "`submodel'" != "choice" | "`is2mode'" == "true" | "`opportunities'" != "" {
+			di as error "{p 0 0 2}controls() samples the candidate receivers of submodel(choice) in a one-mode network and cannot be combined with opportunities().{p_end}"
+			error 198
+		}
+		capture confirm integer number `controls'
+		if _rc | real("`controls'") < 1 {
+			di as error "{p 0 0 2}controls() takes the number of sampled non-realised receivers per event, an integer of 1 or more.{p_end}"
+			error 198
+		}
+	}
 	local __nwdynam_anygiven = 0
 	foreach __nwdynam_e of local __nwdynam_effnames {
 		if "``__nwdynam_e''" != "" local __nwdynam_anygiven = 1
@@ -1039,6 +1092,9 @@ program nwdynam, eclass
 			error 198
 		}
 	}
+	else if "`controls'" != "" {
+		mata: `__nwdynam_oppmat' = dynam_sample_opp(`__nwdynam_events', `nodes', `controls')
+	}
 	else {
 		mata: `__nwdynam_oppmat' = J(0, 0, 0)
 	}
@@ -1150,6 +1206,7 @@ program nwdynam, eclass
 	local __nwdynam_rc = _rc
 	capture scalar drop __nwdynam_sequential
 	capture mata: mata drop __nwdynam_xblob
+	capture scalar drop __nwdynam_xnew
 	if `__nwdynam_rc' {
 		if "`c(frame)'" != "`__nwdynam_frame'" capture frame change `__nwdynam_frame'
 		capture frame drop __nwdynam_native
@@ -1185,6 +1242,7 @@ program nwdynam, eclass
 	ereturn scalar nodes = `nodes'
 	ereturn scalar ll = `__nwdynam_ll'
 	ereturn scalar ntimes = `__nwdynam_ntimes'
+	if "`controls'" != "" ereturn scalar controls = `controls'
 	if "`present'`compchange'" != "" {
 		ereturn scalar ncompchange = `__nwdynam_ncomp'
 		ereturn local present "`present'"

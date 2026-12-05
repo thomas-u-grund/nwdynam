@@ -20,6 +20,7 @@
 */
 
 capture mata: mata drop DynamState()
+capture mata: mata drop dynam_sample_opp()
 capture mata: mata drop dynam_node_rows()
 capture mata: mata drop dynam_change_rows()
 capture mata: mata drop dynam_comp_rows()
@@ -505,6 +506,7 @@ class DynamNat {
 	real scalar model    // 1 choice, 2 rate, 3 rate with intercept, 4 coordination
 	real scalar Pt       // number of parameters
 	real scalar isopen
+	real scalar pluginver   // protocol number the compiled plugin reports
 	string scalar origframe
 	real matrix chg      // change events: (covariate row 1..7, or 15 = row 5 used by a windowed tertius only, actor, time, new value) of time-varying covariates, sorted by time;
 	                     // rows with code 8 = composition change (8, actor, time, 1 joins / 0 leaves), code 9 = presence at the start
@@ -516,7 +518,7 @@ class DynamNat {
 	void setup()
 }
 
-real scalar DYNAM_PROTOCOL_NEEDED() return(5)
+real scalar DYNAM_PROTOCOL_NEEDED() return(5)   // the oldest plugin protocol that runs a fit; fits that use totaldeg or the decay and recency terms need 6
 
 void DynamNat::open() {
 	string scalar p, fname, q
@@ -545,7 +547,9 @@ void DynamNat::open() {
 	rc = _stata("plugin call dynamnative v1 v2, " + q + "99 0 0 0 0 0 0" + q, 1)
 	ver = .
 	if (rc == 0) ver = st_data(1, 2)
-	if (rc != 0 | ver != DYNAM_PROTOCOL_NEEDED()) {
+	if (rc != 0) ver = .
+	pluginver = ver
+	if (rc != 0 | !(ver == 5 | ver == 6)) {
 		close()
 		errprintf("{p 0 0 2}nwdynam: the installed plugin {bf:%s} is too old for this version of nwdynam (or it cannot be loaded). Reinstall the package with {bf:net install nwdynam, replace}.{p_end}\n", fname)
 		exit(3495)
@@ -597,7 +601,7 @@ void DynamNat::setup(real scalar model, pointer(class DynamState scalar) scalar 
 	real colvector gend, blob, pv, xb
 	real rowvector hdr
 	real matrix cvc, pc, pin
-	real scalar nx
+	real scalar nx, need
 	pointer scalar px
 
 	if (cols(win5) == 4) win5 = (win5, 1e300)   // the window of tertius is optional
@@ -624,7 +628,16 @@ void DynamNat::setup(real scalar model, pointer(class DynamState scalar) scalar 
 		xb = (*px)
 		nx = xb[2]
 	}
-	hdr = (DYNAM_PROTOCOL_NEEDED(), model, (*pS).n, nev, n1, M, hasopp, hastie, win5[1..4], wgt4, active, J(1, 20 - M, 0), nchg, ncomp, hasinit, win5[5], rows(xb))
+	// protocol 6 only when a fit uses what plugins of protocol 5 cannot do (totaldeg, decay and recency terms); every other fit
+	// keeps writing protocol 5, so an older plugin still runs it
+	need = 5
+	if ((model == 1 & M > 17) | ((model == 2 | model == 3) & M > 5) | st_numscalar("__nwdynam_xnew") == 1) need = 6
+	if (need > pluginver) {
+		close()
+		errprintf("{p 0 0 2}nwdynam: totaldeg and the decay and recency terms need the newer compiled plugin of this version of nwdynam; the plugin installed for your platform is older. Reinstall the package with {bf:net install nwdynam, replace}.{p_end}\n")
+		exit(3495)
+	}
+	hdr = (need, model, (*pS).n, nev, n1, M, hasopp, hastie, win5[1..4], wgt4, active, J(1, 20 - M, 0), nchg, ncomp, hasinit, win5[5], rows(xb))
 	blob = hdr' \ vec(((*pS).events, gend)')
 	if (nchg > 0) blob = blob \ vec(cvc')
 	if (ncomp > 0) blob = blob \ vec(pc')
@@ -1005,13 +1018,15 @@ string matrix dynam_parse_terms(string scalar s, string scalar submodel, string 
 	string scalar t, nm, args, opts, a1, a2, rest, ow, wopt
 	string rowvector aw, ow2
 	real scalar i, j, depth, k, start, win, wgt, ign, nterm, two, ok
-	string rowvector choiceok, coordok, onenet, twonet
+	string rowvector choiceok, coordok, onenet, twonet, newnm
+	real scalar hl
 
-	choiceok = ("tie", "trans", "cycle", "commonsender", "commonreceiver", "four", "mixedtrans", "mixedcycle", "mixedcommonsender", "mixedcommonreceiver", "tertiusdiff")
+	newnm = ("decayinertia", "decayrecip", "decayindeg", "decayoutdeg", "recencycontinue", "recencysendreceiver", "recencyreceivereceiver")
+	choiceok = ("tie", "trans", "cycle", "commonsender", "commonreceiver", "four", "mixedtrans", "mixedcycle", "mixedcommonsender", "mixedcommonreceiver", "tertiusdiff", newnm)
 	coordok = ("tie", "trans", "four", "mixedtrans", "tertiusdiff")
-	onenet = ("tie", "trans", "cycle", "commonsender", "commonreceiver", "four")
+	onenet = ("tie", "trans", "cycle", "commonsender", "commonreceiver", "four", newnm)
 	twonet = ("mixedtrans", "mixedcycle", "mixedcommonsender", "mixedcommonreceiver")
-	out = J(0, 7, "")
+	out = J(0, 8, "")
 	s = strtrim(s)
 	i = 1
 	while (i <= strlen(s)) {
@@ -1059,7 +1074,7 @@ string matrix dynam_parse_terms(string scalar s, string scalar submodel, string 
 		ok = any(nm :== (submodel == "choice" ? choiceok : coordok))
 		if (!ok) {
 			if (any(nm :== choiceok)) errprintf("{p 0 0 2}netterms(): {bf:%s} is not available with submodel(choice_coordination): goldfish's coordination model has only tie, trans, four, mixedtrans and tertiusdiff among these effects.{p_end}\n", nm)
-			else errprintf("{p 0 0 2}netterms(): unknown term {bf:%s}; the terms are tie, trans, cycle, commonsender, commonreceiver, four, mixedtrans, mixedcycle, mixedcommonsender, mixedcommonreceiver and tertiusdiff.{p_end}\n", nm)
+			else errprintf("{p 0 0 2}netterms(): unknown term {bf:%s}; the terms are tie, trans, cycle, commonsender, commonreceiver, four, mixedtrans, mixedcycle, mixedcommonsender, mixedcommonreceiver, tertiusdiff, decayinertia, decayrecip, decayindeg, decayoutdeg and the five recency terms.{p_end}\n", nm)
 			exit(198)
 		}
 		aw = tokens(args)
@@ -1091,7 +1106,7 @@ string matrix dynam_parse_terms(string scalar s, string scalar submodel, string 
 			ow = aw[1]
 			a1 = (cols(aw) == 2 ? aw[2] : depname)
 		}
-		win = 1e300; wgt = 0; ign = 0
+		win = 1e300; wgt = 0; ign = 0; hl = .
 		ow2 = tokens(opts)
 		for (k = 1; k <= cols(ow2); k++) {
 			wopt = strlower(ow2[k])
@@ -1103,6 +1118,17 @@ string matrix dynam_parse_terms(string scalar s, string scalar submodel, string 
 				wgt = 1
 			}
 			else if (wopt == "ignorerep") ign = 1
+			else if (substr(wopt, 1, 9) == "halflife(" & any(nm :== newnm[1..4])) {
+				hl = strtoreal(substr(wopt, 10, strlen(wopt) - 10))
+				if (missing(hl) | hl <= 0) {
+					errprintf("{p 0 0 2}netterms(): halflife() must be a positive number (in the time units of the network).{p_end}\n")
+					exit(198)
+				}
+			}
+			else if (any(nm :== newnm) & (substr(wopt, 1, 7) == "window(" | wopt == "window")) {
+				errprintf("{p 0 0 2}netterms(): %s() takes no window: it counts all earlier events of the network.{p_end}\n", nm)
+				exit(198)
+			}
 			else if (substr(wopt, 1, 7) == "window(") {
 				win = strtoreal(substr(wopt, 8, strlen(wopt) - 8))
 				if (missing(win) | win <= 0) {
@@ -1123,7 +1149,11 @@ string matrix dynam_parse_terms(string scalar s, string scalar submodel, string 
 				exit(198)
 			}
 		}
-		out = out \ (nm, a1, a2, ow, strofreal(win, "%25.17g"), strofreal(wgt), strofreal(ign))
+		if (any(nm :== newnm[1..4]) & missing(hl)) {
+			errprintf("{p 0 0 2}netterms(): %s() needs the option halflife(#), for example %s(%s, halflife(10)).{p_end}\n", nm, nm, a1)
+			exit(198)
+		}
+		out = out \ (nm, a1, a2, ow, strofreal(win, "%25.17g"), strofreal(wgt), strofreal(ign), (missing(hl) ? "0" : strofreal(hl, "%25.17g")))
 	}
 	return(out)
 }
@@ -1156,11 +1186,12 @@ string rowvector dynam_xt_labels(string matrix T, string scalar depname) {
 	for (i = 1; i <= rows(T); i++) {
 		l = T[i, 1]
 		if (T[i, 4] != "") l = l + "_" + T[i, 4]
-		if (T[i, 2] != "" & !(T[i, 4] != "" & T[i, 2] == depname)) l = l + "_" + T[i, 2]
+		if (T[i, 2] != "" & !(T[i, 4] != "" & T[i, 2] == depname) & !(any(T[i, 1] :== ("decayinertia", "decayrecip", "decayindeg", "decayoutdeg", "recencycontinue", "recencysendreceiver", "recencyreceivereceiver")) & T[i, 2] == depname)) l = l + "_" + T[i, 2]
 		if (T[i, 3] != "") l = l + "_" + T[i, 3]
 		if (strtoreal(T[i, 5]) < 1e300) l = l + "_w" + strofreal(strtoreal(T[i, 5]), "%12.0g")
 		if (strtoreal(T[i, 6]) != 0 & T[i, 1] == "tie") l = l + "_wgt"
 		if (strtoreal(T[i, 7]) != 0) l = l + "_ign"
+		if (strtoreal(T[i, 8]) > 0) l = l + "_hl" + strofreal(strtoreal(T[i, 8]), "%12.0g")
 		c = ""
 		for (k = 1; k <= strlen(l); k++) {
 			m = ascii(substr(l, k, 1))
@@ -1228,23 +1259,54 @@ real colvector dynam_xlayer(string scalar istemporal, string scalar directed, st
 */
 real colvector dynam_xblob(string matrix T, string rowvector xnames, transmorphic XL, string scalar depname, string rowvector vnames, transmorphic XA, real scalar n) {
 	real colvector b, terms, attrs, lay
-	real scalar i, la, lb, ty, na
+	real scalar i, la, lb, ty, na, xnew
 	string rowvector tys
-	tys = ("tie", "trans", "cycle", "commonsender", "commonreceiver", "mixedtrans", "mixedcycle", "mixedcommonsender", "mixedcommonreceiver", "tertiusdiff", "four")
+	xnew = 0
+	tys = ("tie", "trans", "cycle", "commonsender", "commonreceiver", "mixedtrans", "mixedcycle", "mixedcommonsender", "mixedcommonreceiver", "tertiusdiff", "four", "decayinertia", "decayrecip", "decayindeg", "decayoutdeg", "recencycontinue", "recencysendreceiver", "recencyreceivereceiver")
 	lay = J(0, 1, .)
 	for (i = 1; i <= cols(xnames); i++) lay = lay \ asarray(XL, xnames[i])
 	terms = J(0, 1, .)
 	for (i = 1; i <= rows(T); i++) {
 		ty = selectindex(tys :== T[i, 1])
+		if (ty > 11) xnew = 1
 		la = (T[i, 2] == depname ? 0 : selectindex(xnames :== T[i, 2]))
 		lb = (T[i, 3] == "" ? -1 : (T[i, 3] == depname ? 0 : selectindex(xnames :== T[i, 3])))
 		na = (T[i, 4] == "" ? 0 : selectindex(vnames :== T[i, 4]))
-		terms = terms \ (ty \ la \ lb \ strtoreal(T[i, 5]) \ strtoreal(T[i, 6]) \ strtoreal(T[i, 7]) \ na \ 0)
+		terms = terms \ (ty \ la \ lb \ strtoreal(T[i, 5]) \ strtoreal(T[i, 6]) \ strtoreal(T[i, 7]) \ na \ strtoreal(T[i, 8]))
 	}
+	st_numscalar("__nwdynam_xnew", xnew)
 	attrs = J(0, 1, .)
 	for (i = 1; i <= cols(vnames); i++) attrs = attrs \ asarray(XA, vnames[i])'
 	b = (cols(xnames) \ rows(T) \ cols(vnames) \ lay \ terms \ attrs)
 	return(b)
+}
+
+/*
+	Case-control sampling of the risk set (option controls(k)): for every event, in the chronological order of the event list, the
+	realised receiver and k other candidates drawn without replacement (equal probabilities) from the other actors are available;
+	the result is the events x actors 0/1 matrix of opportunities(). With uniform sampling the likelihood of the sampled sets
+	gives consistent estimates without a correction (McFadden 1978); the standard errors are those of the sampled likelihood.
+	Uses the random-number generator of Stata (set seed).
+*/
+real matrix dynam_sample_opp(real matrix events, real scalar n, real scalar k) {
+	real colvector ord, s, r, cand, pick
+	real matrix O
+	real scalar i, m
+
+	ord = order((events[., 3], (1::rows(events))), (1, 2))
+	s = events[ord, 1]
+	r = events[ord, 2]
+	O = J(rows(events), n, 0)
+	for (i = 1; i <= rows(events); i++) {
+		O[i, r[i]] = 1
+		cand = select((1::n), (1::n) :!= s[i] :& (1::n) :!= r[i])
+		m = min((k, rows(cand)))
+		if (m > 0) {
+			pick = order(runiform(rows(cand), 1), 1)[1::m]
+			O[i, cand[pick]] = J(1, m, 1)
+		}
+	}
+	return(O)
 }
 
 // number of extra terms (0 when no block is set)

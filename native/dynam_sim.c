@@ -40,7 +40,7 @@
 	  actors of a two-mode network, 0 = one-mode)  [5] M (number of effect slots)  [6] opportunities given  [7] tie() given
 	  [8..11]  windows inertia, recip, indeg, outdeg (>= 1e300 = none)
 	  [12..15] weighted flags inertia, recip, indeg, outdeg
-	  [16..35] active flags of the effect slots (choice 17, rate 5, coordination 12)
+	  [16..35] active flags of the effect slots (choice 18, rate 8, coordination 12)
 	  [36] C (number of change events of covariates)  [37] Cp (number of composition changes)  [38] initial presence given
 	  [39] window of tertius (>= 1e300 = none)  [40] length of the block of exogenous networks and extra terms (0 = none)
 	  then events: N rows of (sender, receiver, time, value, last-of-group flag), sorted by time (the caller sorts)
@@ -75,7 +75,7 @@
 
 typedef int64_t nwint;
 
-#define DYNAM_PROTOCOL 5
+#define DYNAM_PROTOCOL 6   /* 6 adds the effect slots totaldeg and the extra terms XT_DINERTIA..XT_RRR; a blob of protocol 5 is still read as before */
 #define NOWIN 1e300
 #define HDR 41
 #define XMAXL 16
@@ -92,13 +92,20 @@ typedef int64_t nwint;
 #define XT_MCRECV 9
 #define XT_TDIFF 10
 #define XT_FOUR 11
+#define XT_DINERTIA 12   /* exponentially decayed counts (half-life in par): dyad (a,b), dyad (b,a), in-events of b, out-events of b */
+#define XT_DRECIP 13
+#define XT_DINDEG 14
+#define XT_DOUTDEG 15
+#define XT_RCONT 16      /* recency 1 / (t - t_last + 1): last event of the dyad (a,b), last event sent by b, last event received by b */
+#define XT_RSR 17
+#define XT_RRR 18
 #define M_CHOICE 1
 #define M_RATE 2
 #define M_RATEINT 3
 #define M_COORD 4
 
 typedef struct { int hasmat, sym; nwint ne; const double *ev; const double *mat; } XLayer;
-typedef struct { int type, la, lb, ign, attr; double win, wgt; } XTermSpec;
+typedef struct { int type, la, lb, ign, attr; double win, wgt, par; } XTermSpec;
 
 typedef struct {
 	int model;
@@ -130,6 +137,7 @@ typedef struct {
 	double *C;                         /* cache (counts) or statistic (tie) */
 	double *S;                         /* tertiusDiff: statistic matrix */
 	double *cv;                        /* tertiusDiff: cache vector (NaN = no in-neighbour) */
+	double *aux;                       /* decay and recency terms: second node vector */
 	int impute;                        /* tertiusDiff: some cache is NaN */
 } XTState;
 
@@ -152,7 +160,10 @@ typedef struct {
 	nwint ppos;                        /* next composition change */
 	int32_t *AA, *AtA, *AAt;
 	double *nt, *tnum;
+	double *lastS, *lastR;             /* rate model: time of the last event sent / received by every actor (-1e300 = none) */
 	int sym;
+	double tnow;                       /* time of the group being evaluated (decay and recency terms) */
+	double xevt;                       /* time of the event being applied to the extra terms */
 } State;
 
 /* optional per-event output (code 30); NULL = a fit, which therefore does no extra work */
@@ -171,14 +182,14 @@ static double sgn(double x) { return (double)((x > 0.0) - (x < 0.0)); }
 
 static void state_free(State *st) {
 	int q, t;
-	if (st->xs) for (t = 0; t < st->nxt; t++) { free(st->xs[t].V[0]); free(st->xs[t].V[1]); free(st->xs[t].C); free(st->xs[t].S); free(st->xs[t].cv); }
+	if (st->xs) for (t = 0; t < st->nxt; t++) { free(st->xs[t].V[0]); free(st->xs[t].V[1]); free(st->xs[t].C); free(st->xs[t].S); free(st->xs[t].cv); free(st->xs[t].aux); }
 	free(st->xs);
 	free(st->tv); free(st->Ab); free(st->inS); free(st->outS); free(st->inV); free(st->outV);
 	free(st->inA); free(st->outA);
 	for (q = 0; q < 5; q++) free(st->W[q]);
 	free(st->tcache); free(st->tstat);
 	free(st->wInS); free(st->wInV); free(st->wOutS); free(st->wOutV);
-	free(st->AA); free(st->AtA); free(st->AAt); free(st->nt); free(st->tnum); free(st->cvbuf); free(st->pres);
+	free(st->AA); free(st->AtA); free(st->AAt); free(st->nt); free(st->tnum); free(st->lastS); free(st->lastR); free(st->cvbuf); free(st->pres);
 	memset(st, 0, sizeof(State));
 }
 
@@ -206,6 +217,13 @@ static int state_init(const Spec *sp, State *st) {
 	st->inV = (double *)calloc(un, sizeof(double)); st->outV = (double *)calloc(un, sizeof(double));
 	st->inA = (double *)calloc(un, sizeof(double)); st->outA = (double *)calloc(un, sizeof(double));
 	if (!st->tv || !st->Ab || !st->inS || !st->outS || !st->inV || !st->outV || !st->inA || !st->outA) return 909;
+	if (ra && (has_eff(sp, 7) || has_eff(sp, 8))) {
+		nwint a;
+		st->lastS = (double *)malloc(un * sizeof(double));
+		st->lastR = (double *)malloc(un * sizeof(double));
+		if (!st->lastS || !st->lastR) return 909;
+		for (a = 0; a < n; a++) { st->lastS[a] = -1e300; st->lastR[a] = -1e300; }
+	}
 	if (sp->Cp > 0 || sp->pinit) {
 		nwint a;
 		st->pres = (char *)malloc(un);
@@ -358,6 +376,7 @@ static void apply_cell(const Spec *sp, State *st, nwint a, nwint b, double v) {
 static void apply_event(const Spec *sp, State *st, nwint k) {
 	nwint a = (nwint)sp->ev[5 * k] - 1, b = (nwint)sp->ev[5 * k + 1] - 1;
 	double v = sp->ev[5 * k + 3];
+	if (st->lastS) { st->lastS[a] = sp->ev[5 * k + 2]; st->lastR[b] = sp->ev[5 * k + 2]; }
 	apply_cell(sp, st, a, b, v);
 	if (st->sym) apply_cell(sp, st, b, a, v);
 }
@@ -460,6 +479,18 @@ static int xt_init(const Spec *sp, State *st) {
 		}
 		x->C = (double *)calloc(nn, sizeof(double));
 		if (!x->C) return 909;
+		if (ts->type >= XT_DINERTIA) {
+			/* decay and recency terms count the events of the network only (a start matrix has no event time) */
+			x->S = (double *)calloc(nn, sizeof(double));
+			x->cv = (double *)calloc((size_t)n, sizeof(double));
+			x->aux = (double *)calloc((size_t)n, sizeof(double));
+			if (!x->S || !x->cv || !x->aux) return 909;
+			if (ts->type >= XT_RCONT) {
+				for (i = 0; i < (nwint)nn; i++) x->S[i] = -1e300;
+				for (i = 0; i < n; i++) { x->cv[i] = -1e300; x->aux[i] = -1e300; }
+			}
+			continue;
+		}
 		if (tdiff || ts->type == XT_FOUR) {
 			x->S = (double *)calloc(nn, sizeof(double));
 			x->cv = (double *)calloc((size_t)n, sizeof(double));
@@ -647,10 +678,31 @@ static void xt_tdiff(const Spec *sp, State *st, XTState *x, const XTermSpec *ts,
 }
 
 /* one change of network slot m of term t: cell (a,b) changes by dv (the term's own copy; goldfish: update_* with the network before the change) */
+/* decay and recency terms: an event (a,b) of value dv at time st->xevt */
+static void xt_newcell(const Spec *sp, State *st, int t, nwint a, nwint b, double dv) {
+	nwint n = sp->n;
+	const XTermSpec *ts = &sp->xt[t];
+	XTState *x = &st->xs[t];
+	double te = st->xevt, lam = (ts->type < XT_RCONT) ? 0.69314718055994530942 / ts->par : 0.0;
+	if (dv <= 0.0) return;
+	switch (ts->type) {
+	case XT_DINERTIA: case XT_DRECIP:
+		x->C[a * n + b] = x->C[a * n + b] * exp(-lam * (te - x->S[a * n + b])) + dv;
+		x->S[a * n + b] = te;
+		break;
+	case XT_DINDEG: x->cv[b] = x->cv[b] * exp(-lam * (te - x->aux[b])) + dv; x->aux[b] = te; break;
+	case XT_DOUTDEG: x->cv[a] = x->cv[a] * exp(-lam * (te - x->aux[a])) + dv; x->aux[a] = te; break;
+	default:
+		x->S[a * n + b] = te; x->cv[a] = te; x->aux[b] = te;
+		break;
+	}
+}
+
 static void xt_cell(const Spec *sp, State *st, int t, int m, nwint a, nwint b, double dv) {
 	nwint n = sp->n, k;
 	const XTermSpec *ts = &sp->xt[t];
 	XTState *x = &st->xs[t];
+	if (ts->type >= XT_DINERTIA) { xt_newcell(sp, st, t, a, b, dv); return; }
 	double old = x->V[m][a * n + b], nw = old + dv, so = sgn(old), sn = sgn(nw), d = sn - so;
 	const double *V0 = x->V[0], *V1 = x->V[ts->lb >= 0 ? 1 : 0];
 	double *C = x->C;
@@ -757,6 +809,7 @@ static void xt_change(const Spec *sp, State *st, int t, int m, int sym, nwint a,
    in the order of time; at equal times creations come before expiries, the first network before the second. */
 static void xadvance(const Spec *sp, State *st, nwint gs, double tcur) {
 	int t;
+	st->tnow = tcur;
 	for (t = 0; t < sp->nxt; t++) {
 		const XTermSpec *ts = &sp->xt[t];
 		XTState *x = &st->xs[t];
@@ -787,6 +840,7 @@ static void xadvance(const Spec *sp, State *st, nwint gs, double tcur) {
 				nwint i = bk == 0 ? x->pc[bm] : x->pe[bm];
 				nwint a = (nwint)ev[stride * i] - 1, b = (nwint)ev[stride * i + 1] - 1;
 				double v = ev[stride * i + 3];
+				st->xevt = bt;
 				xt_change(sp, st, t, bm, sym, a, b, bk == 0 ? v : -v);
 				if (bk == 0) x->pc[bm]++; else x->pe[bm]++;
 			}
@@ -799,7 +853,22 @@ static int eff_ign(const Spec *sp, int e) { return e >= 100 ? sp->xt[e - 100].ig
 /* statistic of term t for the dyad (a,b) */
 static double xt_stat(const Spec *sp, const State *st, int t, nwint a, nwint b) {
 	const XTState *x = &st->xs[t];
-	double v = (sp->xt[t].type == XT_TDIFF || sp->xt[t].type == XT_FOUR) ? x->S[a * sp->n + b] : x->C[a * sp->n + b];
+	double v;
+	if (sp->xt[t].type >= XT_DINERTIA) {
+		const XTermSpec *ts = &sp->xt[t];
+		nwint n = sp->n;
+		double lam = 0.69314718055994530942 / ts->par, tl;
+		switch (ts->type) {
+		case XT_DINERTIA: return x->C[a * n + b] * exp(-lam * (st->tnow - x->S[a * n + b]));
+		case XT_DRECIP: return x->C[b * n + a] * exp(-lam * (st->tnow - x->S[b * n + a]));
+		case XT_DINDEG: case XT_DOUTDEG: return x->cv[b] * exp(-lam * (st->tnow - x->aux[b]));
+		case XT_RCONT: tl = x->S[a * n + b]; break;
+		case XT_RSR: tl = x->cv[b]; break;
+		default: tl = x->aux[b]; break;
+		}
+		return tl < -1e299 ? 0.0 : 1.0 / (st->tnow - tl + 1.0);
+	}
+	v = (sp->xt[t].type == XT_TDIFF || sp->xt[t].type == XT_FOUR) ? x->S[a * sp->n + b] : x->C[a * sp->n + b];
 	if (isnan(v)) v = 0.0;
 	return v;
 }
@@ -856,6 +925,7 @@ static void choice_stats(const Spec *sp, const State *st, nwint s, double *X, do
 			else for (j = 0; j < n; j++) x[j] = (st->inA[j] > 0.0) ? st->tnum[j] / st->inA[j] : 0.0;
 			break;
 		case 17: for (j = 0; j < n; j++) x[j] = sp->tie[s * n + j]; break;
+		case 18: for (j = 0; j < n; j++) x[j] = ((sp->wgt[2] != 0.0) ? st->inV[j] : st->inS[j]) + ((sp->wgt[3] != 0.0) ? st->outV[j] : st->outS[j]); break;
 		}
 		if (sp->eff[q] >= 100) { int t = sp->eff[q] - 100; for (j = 0; j < n; j++) x[j] = xt_stat(sp, st, t, s, j); }
 		if (eff_ign(sp, sp->eff[q])) for (j = 0; j < n; j++) if (A[s * n + j]) x[j] = 0.0;
@@ -884,6 +954,16 @@ static void rate_stats(const Spec *sp, const State *st, double *X, int icpt) {
 			if (st->W[4]) for (j = 0; j < n; j++) x[j] = isnan(st->tstat[j]) ? 0.0 : st->tstat[j];   /* goldfish turns a missing statistic into 0 */
 			else for (j = 0; j < n; j++) x[j] = (st->inA[j] > 0.0) ? st->tnum[j] / st->inA[j] : 0.0;
 			break;
+		case 6:
+			/* total degree of the sender: the indegree and the outdegree statistics of the model added (windows and weights as there) */
+			for (j = 0; j < n; j++) {
+				double di = st->W[2] ? ((sp->wgt[2] != 0.0) ? st->wInV[j] : st->wInS[j]) : ((sp->wgt[2] != 0.0) ? st->inV[j] : st->inS[j]);
+				double dou = st->W[3] ? ((sp->wgt[3] != 0.0) ? st->wOutV[j] : st->wOutS[j]) : ((sp->wgt[3] != 0.0) ? st->outV[j] : st->outS[j]);
+				x[j] = di + dou;
+			}
+			break;
+		case 7: for (j = 0; j < n; j++) x[j] = st->lastS[j] < -1e299 ? 0.0 : 1.0 / (st->tnow - st->lastS[j] + 1.0); break;
+		case 8: for (j = 0; j < n; j++) x[j] = st->lastR[j] < -1e299 ? 0.0 : 1.0 / (st->tnow - st->lastR[j] + 1.0); break;
 		}
 	}
 }
@@ -913,6 +993,7 @@ static int eval_softmax(const Spec *sp, const double *theta, int todo, double *l
 	for (i = 0; i < N; i++) {
 		nwint s = (nwint)sp->ev[5 * i] - 1, r = (nwint)sp->ev[5 * i + 1] - 1;
 		if (fresh) {
+			st.tnow = sp->ev[5 * i + 2];
 			expire(sp, &st, gs, sp->ev[5 * i + 2]);
 			apply_changes(sp, &st, sp->ev[5 * i + 2]);
 			if (sp->nxt > 0) {
@@ -1323,7 +1404,7 @@ static int spec_read(Spec *sp, nwint L) {
 		SF_vdata(1, (ST_int)(i + 1), &v);
 		sp->blob[i] = v;
 	}
-	if (L < HDR || (int)sp->blob[0] != DYNAM_PROTOCOL) return 198;
+	if (L < HDR || ((int)sp->blob[0] != 5 && (int)sp->blob[0] != DYNAM_PROTOCOL)) return 198;
 	sp->model = (int)sp->blob[1];
 	sp->n = (nwint)sp->blob[2];
 	sp->N = (nwint)sp->blob[3];
@@ -1370,9 +1451,10 @@ static int spec_read(Spec *sp, nwint L) {
 				XTermSpec *ts = &sp->xt[t];
 				if (p + 8 > xlen) return 198;
 				ts->type = (int)xb[p]; ts->la = (int)xb[p + 1]; ts->lb = (int)xb[p + 2]; ts->win = xb[p + 3]; ts->wgt = xb[p + 4];
-				ts->ign = (int)xb[p + 5]; ts->attr = (int)xb[p + 6]; p += 8;
-				if (ts->type < XT_TIE || ts->type > XT_FOUR || ts->la < 0 || ts->la > nl || ts->lb > nl || ts->lb < -1) return 198;
+				ts->ign = (int)xb[p + 5]; ts->attr = (int)xb[p + 6]; ts->par = xb[p + 7]; p += 8;
+				if (ts->type < XT_TIE || ts->type > XT_RRR || (ts->type > XT_FOUR && (int)sp->blob[0] < 6) || ts->la < 0 || ts->la > nl || ts->lb > nl || ts->lb < -1) return 198;
 				if (ts->type == XT_TDIFF && (ts->attr < 1 || ts->attr > na)) return 198;
+				if (ts->type >= XT_DINERTIA && (ts->win < NOWIN || (ts->type < XT_RCONT && !(ts->par > 0.0)))) return 198;
 				if (sp->P >= 60) return 198;
 				sp->eff[sp->P++] = 100 + (int)t;
 			}

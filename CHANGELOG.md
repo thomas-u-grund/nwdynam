@@ -6,7 +6,12 @@ project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
-
+- **`totaldeg`** (choice and rate sub-models): total degree of the candidate receiver or of the sender, the `indeg` and the `outdeg` statistic added.
+- **Decayed counts** `inertiadecay(#)`, `recipdecay(#)`, `indegdecay(#)`, `outdegdecay(#)` (choice sub-model, # = half-life), also as terms `decayinertia()`, `decayrecip()`, `decayindeg()`, `decayoutdeg()` of `netterms()`.
+- **Recency effects** `recency()`: `continue`, `sendreceiver`, `receivereceiver` (choice) and `sendsender`, `receivesender` (rate, not with `intercept`).
+- **`controls(#)`**: case-control sampling of the choice risk set (the realised receiver and # random other candidates per event; consistent, less efficient); `controls()` at least the number of other actors gives the full fit. Test `test_nwdynam_controls`.
+- Native plugin protocol 6 carries these; a fit that does not use them still writes protocol 5, so plugins of the earlier protocol run it unchanged. The Linux and Windows plugins must be rebuilt (CI) before these effects work there.
+- Test `test_nwdynam_newfx` (clogit with independently computed statistics).
 - **`same()` takes a string variable.** Only whether two actors share a value matters, so the variable is encoded for the fit (levels in alphabetical order) and put back afterwards; the estimates are those of the encoded variable and the data in memory are unchanged. An empty string counts as a missing value (error 416), like a missing number. The other covariate options still refuse string variables (error 109), also when the same variable is given to `same()`. Uses the core helper `_nwstrcat`. No change for numeric variables.
 
 ### Changed
@@ -45,7 +50,6 @@ Help files only. No command and no result changes.
 
 ## [1.10.0] - 2026-11-20
 
-### Added
 - `estat choiceplot` (choice and choice_coordination): the rank of the realised receiver (pair) among the risk set of every event by the fitted probability. Graph of the share of events with rank at most k against the uniform expectation and the expectation under the fitted model; mean and median rank, and a table of top-k hits (`topk()`, `maxrank()`, `frame()`, `noplot`, `name()`, any `twoway` option). Ties share the mid rank.
 - `estat rateplot` (rate, with or without `intercept`): observed against expected number of events per actor as sender with the 45 degree line (`over(actor)`), and observed and expected events per period for the most active actors (`over(time)`, `periods()`, `topactors()`, any `twoway` option; count axes have integer labels). For the model with intercept the expected counts are the shares of the total hazard and add up to the observed number of events.
 - Both are extensions; goldfish has no such plots. They use the probabilities of the native evaluator (no Mata likelihood). Test `cscripts/test_nwdynam_resultplots.do` checks the numbers against an independent enumeration. The Mata library gains `dynam_post_rank()` and `dynam_post_rate()`; the plugin is unchanged.

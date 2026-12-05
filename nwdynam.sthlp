@@ -49,6 +49,13 @@
 {opt weightedrecip}
 {opt weightedindeg}
 {opt weightedoutdeg}
+{opt controls(#)}
+{opt totaldeg}
+{opt inertiadecay(#)}
+{opt recipdecay(#)}
+{opt indegdecay(#)}
+{opt outdegdecay(#)}
+{opt recency(string)}
 {opt opportunities(varlist)}
 {opt oppframe(framename)}
 {opt tie(netname)}
@@ -104,7 +111,16 @@
 {synopt:{opt weightedindeg}}all three sub-models - self-activates {opt indeg}{p_end}
 {synopt:{opt weightedoutdeg}}choice and rate sub-models - self-activates {opt outdeg}{p_end}
 
+{syntab:Total degree, decayed counts and recency}
+{synopt:{opt totaldeg}}choice and rate sub-models - total degree of the candidate receiver (choice) or of the sender (rate): the {opt indeg} and the {opt outdeg} statistic added; see {bf:Total degree, decay and recency}{p_end}
+{synopt:{opt inertiadecay(#)}}choice sub-model - decayed count of the events from the sender to the candidate; # is the half-life{p_end}
+{synopt:{opt recipdecay(#)}}choice sub-model - decayed count of the events from the candidate to the sender{p_end}
+{synopt:{opt indegdecay(#)}}choice sub-model - decayed count of all events received by the candidate{p_end}
+{synopt:{opt outdegdecay(#)}}choice sub-model - decayed count of all events sent by the candidate{p_end}
+{synopt:{opt recency(string)}}recency effects 1/(t - t' + 1); choice: {bf:continue}, {bf:sendreceiver}, {bf:receivereceiver}; rate: {bf:sendsender}, {bf:receivesender}{p_end}
+
 {syntab:Opportunity restriction (choice sub-model only)}
+{synopt:{opt controls(#)}}case-control sampling of the risk set: the realised receiver and # other candidates drawn at random for every event; see {bf:Case-control sampling}{p_end}
 {synopt:{opt opportunities(varlist)}}per-event candidate risk-set restriction; see {bf:Description} below{p_end}
 {synopt:{opt oppframe(framename)}}the frame that holds the two variables of {opt opportunities()}, so that the covariates can stay in the dataset in memory{p_end}
 
@@ -573,6 +589,46 @@ available for two-mode networks, with {opt submodel(rate)} or for a covariate wi
 	{cmd:nwdynam chat, inertia netterms(tertiusdiff(dept) four(advice, ignorerep))}
 	{cmd:nwdynam chat, indeg trans ignorerep(trans)}
 
+{marker newfx}{...}
+{bf:Total degree, decay and recency}
+
+{pstd}
+{opt totaldeg} adds one effect whose statistic is the {opt indeg} statistic plus the {opt outdeg} statistic of the actor: the number of
+distinct actors with a tie to or from the actor ({opt weightedindeg} and {opt weightedoutdeg} sum the tie values instead; the windows of
+{opt indegwindow()} and {opt outdegwindow()} apply as for those effects). In {opt submodel(choice)} the actor is the candidate receiver, in
+{opt submodel(rate)} the sender. It is not available for two-mode networks or {opt submodel(choice_coordination)}.
+
+{pstd}
+{opt inertiadecay(#)}, {opt recipdecay(#)}, {opt indegdecay(#)} and {opt outdegdecay(#)} (choice sub-model) replace the 0/1 or distinct-actor
+counts by the sum over all earlier events of {it:value} * exp(-ln(2) * (t - t_e) / #), where t is the time of the event being explained, t_e the time
+of an earlier event and # the half-life in the time units of the network: an event one half-life ago counts half as much as one that has just
+happened. The statistics use only the events of the network. They are not available together with a window, and they are separate effects
+(coefficients {bf:decayinertia_hl}{it:#} and so on), so they can be combined with {opt inertia} and the other effects. The same terms are
+available in {opt netterms()} as {cmd:decayinertia(}{it:netname}{cmd:, halflife(}{it:#}{cmd:))}, {cmd:decayrecip()}, {cmd:decayindeg()} and
+{cmd:decayoutdeg()}.
+
+{pstd}
+{opt recency()} adds statistics of the form 1/(t - t' + 1), where t' is the time of the last earlier event of a kind and the statistic is 0 when
+there is none. In the choice sub-model, {bf:continue} uses the last event from the sender to the candidate, {bf:sendreceiver} the last event the
+candidate sent and {bf:receivereceiver} the last event the candidate received. (The recency of the sender is the same for every candidate and
+therefore has no effect in the choice sub-model.) In the rate sub-model, {bf:sendsender} uses the last event the sender sent and {bf:receivesender} the
+last event the sender received; this is not available with {opt intercept}. The coefficients are named {bf:recencycontinue}, {bf:recencysendreceiver},
+{bf:recencyreceivereceiver}, {bf:recencysendsender} and {bf:recencyreceivesender}. Events at the same time count as simultaneous,
+as everywhere in {cmd:nwdynam}. These effects are not part of {cmd:goldfish}; they are in the manner of the recency and memory statistics of the R package
+{cmd:remstats}. They are checked against conditional logit fits of independently computed statistics, not against that package.
+
+{marker controls}{...}
+{bf:Case-control sampling}
+
+{pstd}
+For event logs with many actors, {opt controls(#)} replaces the full set of candidate receivers of every event by the realised
+receiver and # other actors drawn at random without replacement (all with the same probability; the sender is never drawn). The
+likelihood of the sampled sets is that of a conditional logit and gives consistent estimates; they are less efficient than the
+estimates from the full risk set, and the standard errors are those of the sampled likelihood. With {opt controls(#)} at least as large
+as the number of other actors the result is the full fit. {opt seed()} makes the draw reproducible. The option is for the choice
+sub-model of one-mode networks and cannot be combined with {opt opportunities()}; {cmd:e(controls)} holds #. An actor that is absent
+(see {opt present()} and {opt compchange()}) is dropped from the sampled set.
+
 {marker tvc}{...}
 {pstd}
 {bf:Time-varying covariates.} As in {cmd:goldfish} (attribute change events linked to the nodes with
@@ -711,6 +767,10 @@ Reinstall the package with {bf:net install nwdynam, replace} (and restart Stata)
 
 	{cmd:. generate str6 deptname = cond(dept, "sales", "tech")}
 	{cmd:. nwdynam chat, inertia recip indeg same(deptname)}
+
+{pstd}Total degree, decayed counts (half-life 20 time units) and recency of the candidate:{p_end}
+
+	{cmd:. nwdynam chat, totaldeg inertiadecay(20) recency(continue)}
 
 {pstd}Does a per-actor covariate on its own predict how often an actor initiates the next event:{p_end}
 
