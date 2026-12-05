@@ -36,3 +36,6 @@ the frame {it:frame}{cmd:_pairs} ({it:rep}, {it:actor_a}, {it:actor_b}, {it:star
 {title:Author}
 
 {pstd}Thomas U. Grund
+
+{hline}
+{pstd}{it:nwdynam version 1.11.3, 1 December 2026}{p_end}{* nwversion}

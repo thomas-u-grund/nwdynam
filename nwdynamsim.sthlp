@@ -47,3 +47,6 @@ steps of {opt step()} time units, so these simulations are approximations that i
 {title:Author}
 
 {pstd}Thomas U. Grund
+
+{hline}
+{pstd}{it:nwdynam version 1.11.3, 1 December 2026}{p_end}{* nwversion}

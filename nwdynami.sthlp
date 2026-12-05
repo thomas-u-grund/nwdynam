@@ -94,3 +94,6 @@ conditional logit over the candidate groups; the log likelihood, standard errors
 
 {pstd}Hoffman, M., P. Block, T. Elmer, and C. Stadtfeld. 2020. A model for the dynamics of face-to-face interactions in social groups. Network Science 8(S1): S4-S25.{p_end}
 {pstd}Elmer, T., K. Chaitanya, P. Purwar, and C. Stadtfeld. 2019. The validity of RFID badges measuring face-to-face interactions. Behavior Research Methods 51(5): 2120-2138.{p_end}
+
+{hline}
+{pstd}{it:nwdynam version 1.11.3, 1 December 2026}{p_end}{* nwversion}

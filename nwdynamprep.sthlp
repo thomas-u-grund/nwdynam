@@ -39,3 +39,6 @@ The event network {bf:chg_}{it:variablename} is made for each, in a frame called
 {title:Author}
 
 {pstd}Thomas U. Grund
+
+{hline}
+{pstd}{it:nwdynam version 1.11.3, 1 December 2026}{p_end}{* nwversion}

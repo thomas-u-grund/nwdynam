@@ -38,3 +38,6 @@ includes the gap; use a small {opt gap()} (smaller than the time units of intere
 
 {phang}{opt sender(var)}, {opt receiver(var)}, {opt time(var)} the event variables; {opt value(var)} an event value that is carried over; {opt gap(#)} the spacing between sequences (default 1);
 {opt frame(name)} the name of the frames (default {bf:pool}); {opt replace} overwrites existing frames.
+
+{hline}
+{pstd}{it:nwdynam version 1.11.3, 1 December 2026}{p_end}{* nwversion}
