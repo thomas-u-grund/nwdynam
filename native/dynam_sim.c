@@ -1393,6 +1393,7 @@ done:
 /* ------------------------------------------------------------------
    Blob reading
    ------------------------------------------------------------------ */
+static nwint g_voff = 0;               /* rows of variable 1 before the blob that spec_read reads */
 static int spec_read(Spec *sp, nwint L) {
 	nwint i, pos;
 	int k;
@@ -1401,7 +1402,7 @@ static int spec_read(Spec *sp, nwint L) {
 	if (!sp->blob) return 909;
 	for (i = 0; i < L; i++) {
 		ST_double v;
-		SF_vdata(1, (ST_int)(i + 1), &v);
+		SF_vdata(1, (ST_int)(g_voff + i + 1), &v);
 		sp->blob[i] = v;
 	}
 	if (L < HDR || ((int)sp->blob[0] != 5 && (int)sp->blob[0] != DYNAM_PROTOCOL)) return 198;
@@ -1891,6 +1892,82 @@ static int sim_choice(Spec *sp, const double *theta, nwint nsim, uint64_t seed, 
 	return rc;
 }
 
+/* ------------------------------------------------------------------
+   Process simulation (code 51): the whole event process of the sub-models rate (with intercept) and choice together. Every simulated event
+   draws the waiting time from the exponential distribution of the total rate, the sender from the rates and the receiver from the choice
+   probabilities, both in the state that the simulated events have produced. Starts at the time of the first observed event. Needs the
+   same events in both blobs; not available with windows, decay, recency, covariate or composition changes, opportunities, or extra terms.
+   ------------------------------------------------------------------ */
+static int sim_process(Spec *spR, Spec *spC, const double *thR, const double *thC, nwint nsim, uint64_t seed, nwint base) {
+	nwint n = spR->n, N = spR->N, i, j, rep, nrisk;
+	int PR = spR->P + 1, PC = spC->P, k, rc = 0, q;
+	double *XR = NULL, *XC = NULL, *lam = NULL, *lp = NULL, *Pr = NULL, *tmp = NULL;
+	double *evR = (double *)spR->ev, *evC = (double *)spC->ev;
+	if (spR->model != M_RATEINT || spC->model != M_CHOICE) { SF_error("dynam_sim: process simulation needs a rate fit with intercept and a choice fit\n"); return 198; }
+	if (spR->N != spC->N || spR->n != spC->n || spR->n1 != spC->n1) { SF_error("dynam_sim: the two fits are not on the same network\n"); return 198; }
+	if (spR->C > 0 || spC->C > 0 || spR->Cp > 0 || spC->Cp > 0 || spR->opp || spC->opp || spR->nxt > 0 || spC->nxt > 0) {
+		SF_error("dynam_sim: process simulation is not available with covariate or composition changes, opportunities or extra terms\n"); return 198;
+	}
+	for (q = 0; q < 5; q++) if (spR->win[q] < NOWIN || spC->win[q] < NOWIN) { SF_error("dynam_sim: process simulation is not available with windows\n"); return 198; }
+	if (has_eff(spR, 7) || has_eff(spR, 8)) { SF_error("dynam_sim: process simulation is not available with recency effects\n"); return 198; }
+	nrisk = (spR->n1 > 0 ? spR->n1 : n);
+	XR = (double *)malloc((size_t)PR * (size_t)n * sizeof(double));
+	XC = (double *)malloc((size_t)(PC > 0 ? PC : 1) * (size_t)n * sizeof(double));
+	lam = (double *)malloc((size_t)n * sizeof(double));
+	lp = (double *)malloc((size_t)n * sizeof(double));
+	Pr = (double *)malloc((size_t)n * sizeof(double));
+	tmp = (double *)malloc((size_t)n * sizeof(double));
+	if (!XR || !XC || !lam || !lp || !Pr || !tmp) { free(XR); free(XC); free(lam); free(lp); free(Pr); free(tmp); return 909; }
+	g_rng = seed * 0x2545F4914F6CDD1DULL + 0x9876543ULL;
+	for (rep = 0; rep < nsim && rc == 0; rep++) {
+		State sR, sC;
+		double t = evR[2], tot, u, acc, mx, sumP;
+		memset(&sR, 0, sizeof(State)); memset(&sC, 0, sizeof(State));
+		if ((rc = state_init(spR, &sR)) != 0) break;
+		if ((rc = state_init(spC, &sC)) != 0) { state_free(&sR); break; }
+		for (i = 0; i < N && rc == 0; i++) {
+			nwint s = 0, r = -1;
+			rate_stats(spR, &sR, XR, 1);
+			tot = 0.0;
+			for (j = 0; j < n; j++) {
+				double e = 0.0;
+				if (j >= nrisk) { lam[j] = 0.0; continue; }
+				for (k = 0; k < PR; k++) e += thR[k] * XR[(size_t)k * (size_t)n + j];
+				if (e > 700.0) e = 700.0;
+				lam[j] = exp(e);
+				tot += lam[j];
+			}
+			t += -log(rng_u()) / tot;
+			u = rng_u() * tot; acc = 0.0;
+			for (j = 0; j < nrisk; j++) { acc += lam[j]; s = j; if (u < acc) break; }
+			choice_stats(spC, &sC, s, XC, tmp);
+			for (j = 0; j < n; j++) lp[j] = 0.0;
+			for (k = 0; k < PC; k++) for (j = 0; j < n; j++) lp[j] += thC[k] * XC[(size_t)k * (size_t)n + j];
+			lp[s] = -1e300;
+			if (spC->n1 > 0) for (j = 0; j < spC->n1; j++) lp[j] = -1e300;
+			mx = -1e300;
+			for (j = 0; j < n; j++) if (lp[j] > mx) mx = lp[j];
+			if (mx < -1e299) { SF_error("dynam_sim: no candidate receiver\n"); rc = 198; break; }
+			sumP = 0.0;
+			for (j = 0; j < n; j++) { Pr[j] = (lp[j] > -1e299) ? exp(lp[j] - mx) : 0.0; sumP += Pr[j]; }
+			u = rng_u() * sumP; acc = 0.0;
+			for (j = 0; j < n; j++) { if (Pr[j] > 0.0) { acc += Pr[j]; r = j; if (u < acc) break; } }
+			evR[5 * i] = evC[5 * i] = (double)(s + 1);
+			evR[5 * i + 1] = evC[5 * i + 1] = (double)(r + 1);
+			evR[5 * i + 2] = evC[5 * i + 2] = t;
+			evR[5 * i + 4] = evC[5 * i + 4] = 1.0;
+			SF_vstore(1, (ST_int)(base + 1 + rep * 3 * N + i), (ST_double)(s + 1));
+			SF_vstore(1, (ST_int)(base + 1 + rep * 3 * N + N + i), (ST_double)(r + 1));
+			SF_vstore(1, (ST_int)(base + 1 + rep * 3 * N + 2 * N + i), (ST_double)t);
+			apply_event(spR, &sR, i);
+			apply_event(spC, &sC, i);
+		}
+		state_free(&sR); state_free(&sC);
+	}
+	free(XR); free(XC); free(lam); free(lp); free(Pr); free(tmp);
+	return rc;
+}
+
 STDLL stata_call(int argc, char *argv[]) {
 	char *argbuf, *tok;
 	int code, todo, Pt, k, rc = 0, overflow = 0, postflags = 0;
@@ -1916,6 +1993,31 @@ STDLL stata_call(int argc, char *argv[]) {
 		int rc40 = t1 ? series_call(t1) : 198;
 		free(argbuf);
 		return rc40;
+	}
+	if (code == 51) {
+		nwint L1 = (nwint)atof(strtok(NULL, " \t")), L2 = (nwint)atof(strtok(NULL, " \t")), nsim51 = (nwint)atof(strtok(NULL, " \t"));
+		uint64_t seed51 = (uint64_t)atof(strtok(NULL, " \t"));
+		int P1 = (int)atof(strtok(NULL, " \t")), P2, kk;
+		double *t1 = (double *)malloc((size_t)(P1 + 1) * sizeof(double)), *t2 = NULL;
+		Spec sp1, sp2;
+		int rc51;
+		memset(&sp1, 0, sizeof(Spec)); memset(&sp2, 0, sizeof(Spec));
+		if (!t1) { free(argbuf); return 909; }
+		for (kk = 0; kk < P1; kk++) t1[kk] = atof(strtok(NULL, " \t"));
+		P2 = (int)atof(strtok(NULL, " \t"));
+		t2 = (double *)malloc((size_t)(P2 + 1) * sizeof(double));
+		if (!t2) { free(argbuf); free(t1); return 909; }
+		for (kk = 0; kk < P2; kk++) t2[kk] = atof(strtok(NULL, " \t"));
+		free(argbuf);
+		g_voff = 0;
+		rc51 = spec_read(&sp1, L1);
+		if (rc51 == 0) { g_voff = L1; rc51 = spec_read(&sp2, L2); g_voff = 0; }
+		if (rc51 == 0) {
+			if (sp1.P + 1 != P1 || sp2.P != P2) { SF_error("dynam_sim: parameter count does not match the fit\n"); rc51 = 198; }
+			else rc51 = sim_process(&sp1, &sp2, t1, t2, nsim51, seed51, L1 + L2);
+		}
+		free(sp1.blob); free(sp2.blob); free(t1); free(t2);
+		return rc51;
 	}
 	if (code != 20 && code != 30 && code != 50) {
 		free(argbuf);

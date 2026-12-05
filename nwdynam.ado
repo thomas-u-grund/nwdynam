@@ -1259,6 +1259,13 @@ program nwdynam, eclass
 		ereturn local compchange "`compchange'"
 	}
 	ereturn local fitid "`__nwdynam_fitid'"
+	// the last fit of the rate model with intercept and the last fit of the choice model stay available for nwdynamsim
+	if "`__nwdynam_fitid'" != "" & ("`submodel'" == "choice" | ("`submodel'" == "rate" & "`intercept'" != "")) {
+		local __nwdynam_kind = cond("`submodel'" == "choice", "choice", "rate")
+		capture frame drop __nwdynam_last_`__nwdynam_kind'
+		capture frame copy __nwdynam_fit __nwdynam_last_`__nwdynam_kind'
+		capture matrix __nwdynam_theta_`__nwdynam_kind' = e(b)
+	}
 	ereturn local estat_cmd "nwdynam_estat"
 	ereturn local ties = cond(`__nwdynam_ntimes' < `nevents', cond("`sequential'" != "", "sequential", "simultaneous"), "none")
 

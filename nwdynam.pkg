@@ -16,6 +16,8 @@ f nwdynami.ado
 f nwdynami.sthlp
 f nwdynampool.ado
 f nwdynampool.sthlp
+f nwdynamsim.ado
+f nwdynamsim.sthlp
 f lib/lnwdynam.mlib
 f lib/plugins/macos/dynam_sim_macos.plugin
 f lib/plugins/windows/dynam_sim_windows.plugin

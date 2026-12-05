@@ -22,6 +22,7 @@
 capture mata: mata drop DynamState()
 capture mata: mata drop dynam_sample_opp()
 capture mata: mata drop dynam_sim_run()
+capture mata: mata drop dynam_sim_proc()
 capture mata: mata drop dynam_sim_events()
 capture mata: mata drop dynam_sim_stats()
 capture mata: mata drop dynam_node_rows()
@@ -1399,6 +1400,48 @@ real rowvector dynam_sim_stats(real colvector snd, real colvector rcv, real colv
 	return((rec, rep, trn, cyc) :/ rows(snd), sqrt(variance(indeg)))
 }
 
+/*
+	Process simulation (nwdynamsim): the blobs of the last rate fit (with intercept) and of the last choice fit go to the plugin (code 51) together with the parameters
+	(the estimates, or the given row vectors). Returns the nsim x 3N matrix of simulated senders, receivers and times (each replication: N senders, N receivers, N times).
+*/
+real matrix dynam_sim_proc(real scalar nsim, real scalar seed, real rowvector thR, real rowvector thC)
+{
+	string scalar orig, argstr, q
+	real scalar L1, L2, N, k, tot
+	real colvector b1, b2, res
+
+	orig = st_framecurrent()
+	st_framecurrent("__nwdynam_last_rate")
+	L1 = strtoreal(st_global("_dta[bloblen]"))
+	b1 = st_data((1::L1), 1)
+	st_framecurrent("__nwdynam_last_choice")
+	L2 = strtoreal(st_global("_dta[bloblen]"))
+	b2 = st_data((1::L2), 1)
+	st_framecurrent(orig)
+	N = b1[4]
+	if (b2[4] != N | b1[3] != b2[3]) {
+		errprintf("{p 0 0 2}nwdynamsim: the last rate fit and the last choice fit are not on the same network.{p_end}\n")
+		exit(198)
+	}
+	tot = L1 + L2 + 3 * N * nsim + 4
+	stata("capture frame drop __nwdynam_simproc")
+	stata("frame create __nwdynam_simproc")
+	st_framecurrent("__nwdynam_simproc")
+	st_addobs(tot)
+	(void) st_addvar("double", ("v1", "v2"))
+	st_store((1::L1), "v1", b1)
+	st_store(((L1 + 1)::(L1 + L2)), "v1", b2)
+	argstr = "51 " + strofreal(L1, "%18.0f") + " " + strofreal(L2, "%18.0f") + " " + strofreal(nsim, "%18.0f") + " " + strofreal(seed, "%18.0f") + " " + strofreal(cols(thR))
+	for (k = 1; k <= cols(thR); k++) argstr = argstr + " " + strofreal(thR[k], "%25.17g")
+	argstr = argstr + " " + strofreal(cols(thC))
+	for (k = 1; k <= cols(thC); k++) argstr = argstr + " " + strofreal(thC[k], "%25.17g")
+	dynam_post_plugin(argstr)
+	res = st_data(((L1 + L2 + 1)::(L1 + L2 + 3 * N * nsim)), "v1")
+	st_framecurrent(orig)
+	stata("capture frame drop __nwdynam_simproc")
+	return(rowshape(res, nsim))
+}
+
 // number of extra terms (0 when no block is set)
 real scalar dynam_nx() {
 	pointer scalar px
@@ -1458,7 +1501,7 @@ void dynam_post_plugin(string scalar argstr) {
 	q = char(34)
 	stata("capture program drop dynamnative")
 	stata("capture program dynamnative, plugin using(" + q + p + q + ")")
-	rc = _stata("plugin call dynamnative v1 v2, " + q + argstr + q, 1)
+	rc = _stata("plugin call dynamnative v1 v2, " + q + argstr + q, (st_global("NWDYN_DBG")=="" ? 1 : 0))
 	if (rc != 0) {
 		errprintf("{p 0 0 2}nwdynam: the installed plugin cannot do this (it is too old for this version of nwdynam, or the fit was lost). Reinstall the package with {bf:net install nwdynam, replace} and fit the model again.{p_end}\n")
 		exit(3495)
