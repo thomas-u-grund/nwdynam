@@ -25,8 +25,6 @@ Help files only. No command and no result changes.
 - The help files end with the same sections in the same order: stored results, references, how to compile the plugin and
   rebuild the Mata library, manual, version, author and see also. Shorter help files point to the main one.
 
-## [Unreleased]
-
 ## [1.11.2] - 2026-11-26
 
 ### Fixed
