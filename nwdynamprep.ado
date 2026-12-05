@@ -1,4 +1,4 @@
-*! version 1.12.0 (unreleased) nwdynamprep: event table, actor table and covariate-change tables to a network ready for nwdynam
+*! version 1.11.3  01dec2026 nwdynamprep: event table, actor table and covariate-change tables to a network ready for nwdynam
 * Copyright (C) 2026 Thomas U. Grund
 * nwdynamprep is free software under the GNU General Public License, version 3 (file LICENSE).
 capture program drop nwdynamprep

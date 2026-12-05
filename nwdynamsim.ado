@@ -1,4 +1,4 @@
-*! version 1.12.0 (unreleased) nwdynamsim: simulate the whole event process (waiting times, senders, receivers) from fitted nwdynam models
+*! version 1.11.3  01dec2026 nwdynamsim: simulate the whole event process (waiting times, senders, receivers) from fitted nwdynam models
 * Copyright (C) 2026 Thomas U. Grund
 * nwdynamsim is free software under the GNU General Public License, version 3 (file LICENSE).
 capture program drop nwdynamsim

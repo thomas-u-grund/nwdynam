@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.12.0 (unreleased)}{...}
+{* *! version 1.11.3  01dec2026 author: Thomas Grund}{...}
 {vieweralsosee "nwdynami" "help nwdynami"}{...}
 {title:Title}
 
