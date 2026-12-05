@@ -1378,7 +1378,7 @@ real matrix dynam_sim_events() {
 	orig = st_framecurrent()
 	st_framecurrent("__nwdynam_fit")
 	N = st_data(4, 1)
-	b = st_data((42::(41 + 5 * N)), 1)
+	b = st_data((43::(42 + 5 * N)), 1)
 	ev = rowshape(b, N)
 	st_framecurrent(orig)
 	return(ev[., 1..4])
@@ -1610,7 +1610,7 @@ void dynam_post_table(string scalar outframe, real scalar nrec) {
 	tim = st_data(((L + 2 * nrec + 1)::(L + 3 * nrec)), 1)
 	ord = st_data((1::N), "ord")
 	nm = st_sdata((1::n), "nm")
-	E = colshape(st_data(((41 + 1)::(41 + 5 * N)), 1)', 5)
+	E = colshape(st_data(((42 + 1)::(42 + 5 * N)), 1)', 5)
 	llev = J(N, 1, .); llc = J(N, 1, 0); lt = J(N, 1, .)
 	pend = 0; hasc = 0
 	for (r = 1; r <= nrec; r++) {
@@ -1657,7 +1657,7 @@ void dynam_post_prob(string scalar outframe, real scalar nrec) {
 	model = strtoreal(st_global("_dta[model]"))
 	N = st_numscalar("e(N)"); n = st_numscalar("e(nodes)")
 	nm = st_sdata((1::n), "nm")
-	E = colshape(st_data(((41 + 1)::(41 + 5 * N)), 1)', 5)
+	E = colshape(st_data(((42 + 1)::(42 + 5 * N)), 1)', 5)
 	ps = (model == 4 ? n * (n - 1) / 2 : n)
 	start = L + 3 * nrec
 	pr = st_data(((start + 1)::(start + N * ps)), 1)
@@ -1715,7 +1715,7 @@ void dynam_post_rank(string scalar rankframe, string scalar curvename, real scal
 	L = strtoreal(st_global("_dta[bloblen]"))
 	model = strtoreal(st_global("_dta[model]"))
 	N = st_numscalar("e(N)"); n = st_numscalar("e(nodes)")
-	E = colshape(st_data(((41 + 1)::(41 + 5 * N)), 1)', 5)
+	E = colshape(st_data(((42 + 1)::(42 + 5 * N)), 1)', 5)
 	ps = (model == 4 ? n * (n - 1) / 2 : n)
 	start = L + 3 * nrec
 	pr = st_data(((start + 1)::(start + N * ps)), 1)
@@ -1776,7 +1776,7 @@ void dynam_post_rate(string scalar actframe, string scalar perframe, real scalar
 	model = strtoreal(st_global("_dta[model]"))
 	N = st_numscalar("e(N)"); n = st_numscalar("e(nodes)")
 	nm = st_sdata((1::n), "nm")
-	E = colshape(st_data(((41 + 1)::(41 + 5 * N)), 1)', 5)
+	E = colshape(st_data(((42 + 1)::(42 + 5 * N)), 1)', 5)
 	start = L + 3 * nrec
 	pr = st_data(((start + 1)::(start + N * n)), 1)
 	tm = E[., 3]

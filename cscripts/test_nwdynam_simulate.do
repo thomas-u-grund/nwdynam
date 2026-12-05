@@ -62,7 +62,7 @@ mata: ll = J(0, 1, .); R = dynam_sim_run(3, 12345, ll)
 local fr0 = c(frame)
 mata: st_framecurrent("__nwdynam_fit")
 forvalues rp = 1/3 {
-	mata: for (i = 1; i <= rows(ev); i++) st_store(43 + 5 * (i - 1), 1, R[`rp', i])
+	mata: for (i = 1; i <= rows(ev); i++) st_store(44 + 5 * (i - 1), 1, R[`rp', i])
 	mata: junk = dynam_post_run(0, 0)
 	local lleval = real("`__nwdynam_ll'")
 	mata: st_local("llsim", strofreal(ll[`rp'], "%25.17g"))
