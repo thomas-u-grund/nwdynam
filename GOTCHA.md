@@ -231,9 +231,9 @@ about 15 minutes; test `cscripts/test_nwdynam_combinations.do`).
 - Windowed tertius (goldfish `update_REM_choice_tertius`): a per-receiver cache holds the mean attribute of the in-neighbours in the windowed network (NaN if none). When a tie
   flips sign: if all caches are 0, or any is NaN, or the new value is NaN, every NaN-cache receiver gets the mean of the non-NaN caches as its statistic. goldfish turns
   a missing statistic into 0 (found with `preprocessingOnly = TRUE`).
-- A change of the tertius variable together with `tertiuswindow()` and `intercept` (rate) is refused: goldfish's likelihood there differs from every ordering of the
-  change and the window expiry tried (about 1 log-likelihood unit on some logs; the statistics of the plugin and of goldfish's own preprocessing agree, the difference is in the
-  start and end of the observation). Do not try to lift this without a new idea.
+- A change of the tertius variable together with `tertiuswindow()` and `intercept` (rate): goldfish starts the observation with the earliest event or change of any list, but its end
+  (`eventsMax` in `preprocess`) ignores the event lists that only windowed effects use. A variable that only a windowed tertius uses therefore gets slot code 15 in the change
+  matrix: its changes can start the observation but do not extend its end (found by comparing the interval timelines of `preprocessingOnly = TRUE`; test `test_nwdynam_tertiuswin_change`).
 - choice_coordination: a windowed and a weighted inertia (or indeg) in one model are nearly collinear and the likelihood is flat: the estimates agree to about 1e-4, not 1e-6,
   although the log likelihood agrees to 1e-6. The standard errors are numerical (10% tolerance). The generator skips such combinations.
 - Two-mode (goldfish 1.6.12): `alter(isTwoMode = TRUE)` and `ego(isTwoMode = TRUE)` need the flag; `egoAlterInt` has no flag and takes mode-1 attribute x mode-2 attribute; `tertius` uses

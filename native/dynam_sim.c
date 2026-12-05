@@ -1170,9 +1170,9 @@ static int eval_rateint(const Spec *sp, const double *theta, int todo, double *l
 	*overflow = 0;
 	/* goldfish observes from the earliest event of any list: a change before the first event starts the observation */
 	{
-		/* (changes of a variable that only a windowed tertius uses, code 15, do not set the start or the end, as in goldfish) */
+		/* (goldfish: the observation starts with the earliest change of any list, but the changes of a variable that only a windowed tertius uses, code 15, do not set its end) */
 		nwint ci;
-		for (ci = 0; ci < sp->C; ci++) if (sp->chg[4 * ci] < 10.0) { if (sp->chg[4 * ci + 2] < tprev) tprev = sp->chg[4 * ci + 2]; break; }
+		for (ci = 0; ci < sp->C; ci++) if (sp->chg[4 * ci] < 16.0 && (sp->chg[4 * ci] < 10.0 || sp->chg[4 * ci] == 15.0)) { if (sp->chg[4 * ci + 2] < tprev) tprev = sp->chg[4 * ci + 2]; break; }
 		for (ci = sp->C - 1; ci >= 0; ci--) if (sp->chg[4 * ci] < 10.0) { tlastchg = sp->chg[4 * ci + 2]; break; }
 	}
 	if ((rc = state_init(sp, &st)) != 0) { state_free(&st); return rc; }

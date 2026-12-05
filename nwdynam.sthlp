@@ -238,9 +238,9 @@ aggregation exactly as written, confirmed by exact agreement with real {cmd:gold
 {opt indegwindow()} and {opt outdegwindow()} combine with {opt intercept}: as in {cmd:goldfish}, a windowed tie
 leaves the statistics at exactly {it:event_time + window}, so the hazard integral is split at these
 expiry times as well as at the changes of time-varying covariates. {opt tertiuswindow()} also combines
-with {opt intercept}; only a {opt change()} of the {opt tertius()} variable together with
-{opt tertiuswindow()} and {opt intercept} is not available, because {cmd:goldfish} orders such a change and
-the expiry of the window in a way that this command does not reproduce.
+with {opt intercept}, also with a {opt change()} of the {opt tertius()} variable. As in {cmd:goldfish}, the
+observation starts with the earliest event or change of any variable and ends with the last event or with the last change
+of a variable that is not only used by a windowed {opt tertius()}.
 
 	{cmd:nwdynam mynet, submodel(rate) intercept indeg}
 	{cmd:nwdynam mynet, submodel(rate) intercept outdeg ego(dept)}

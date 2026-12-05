@@ -161,10 +161,6 @@ program nwdynam, eclass
 				di as error "{p 0 0 2}change(): {bf:`__nwdynam_cvar'} is not used by same(), diff(), sim(), ego(), alter(), tertius() or egoalterint(); name a variable of an effect.{p_end}"
 				error 198
 			}
-			if `tertiuswindow' != -1 & "`intercept'" != "" & "`__nwdynam_cvar'" == "`tertius'" & "`submodel'" == "rate" {
-				di as error "{p 0 0 2}change() of the tertius() variable together with tertiuswindow() and intercept in a rate model is not available: goldfish itself gives an estimate there that depends on how it orders the changes and the expiries of the window.{p_end}"
-				error 198
-			}
 			local __nwdynam_cvars "`__nwdynam_cvars' `__nwdynam_cvar'"
 			local __nwdynam_cnets "`__nwdynam_cnets' `__nwdynam_cnet'"
 			local __nwdynam_dup : list dups __nwdynam_cvars
@@ -982,6 +978,8 @@ program nwdynam, eclass
 			else mata: __nwdynam_iv = `__nwdynam_alter'
 		}
 		else mata: __nwdynam_iv = `__nwdynam_`__nwdynam_initvec''
+		// a variable that only a windowed tertius uses: goldfish leaves its change events out of the start and end of the observation (slot code 15)
+		if `tertiuswindow' != -1 & trim("`__nwdynam_slots'") == "5" local __nwdynam_slots "15"
 		mata: __nwdynam_cr = *(`__nwdynam_chgnet_netobj'->get_eventlist())
 		capture noisily mata: `__nwdynam_chg' = `__nwdynam_chg' \ dynam_change_rows(__nwdynam_cr, `__nwdynam_chgnet_netobj'->get_nodenames(), `netobj'->get_nodenames(), __nwdynam_iv, ("`increment'" != ""), strtoreal(tokens("`__nwdynam_slots'")), "`__nwdynam_cnet'", "`__nwdynam_cvar'")
 		local __nwdynam_crc = _rc

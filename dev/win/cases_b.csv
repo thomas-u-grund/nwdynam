@@ -20,13 +20,13 @@
 "b31","rate","indeg outdeg tertius(x) tertiuswindow(6)","one","x",0,0,1e-06,1e-06
 "b32","rate","ego(x) tertius(x) tertiuswindow(6) intercept","one","",0,0,1e-06,1e-06
 "b33","rate","indeg outdeg tertius(x) tertiuswindow(9)","one","",0,0,1e-06,1e-06
-"b34","rate","outdeg tertius(x) tertiuswindow(4.5) intercept","one","",0,1,1e-06,1e-06
+"b34","rate","outdeg tertius(x) tertiuswindow(4.5) intercept","one","x",0,1,1e-06,1e-06
 "b35","rate","indeg outdeg tertius(x) tertiuswindow(9)","one","",0,0,1e-06,1e-06
 "b36","rate","indeg outdeg tertius(x) tertiuswindow(4.5) intercept","one","",0,0,1e-06,1e-06
 "b37","rate","indeg outdeg tertius(x) tertiuswindow(2)","one","x",0,0,1e-06,1e-06
 "b38","rate","ego(x) tertius(x) tertiuswindow(9) intercept","one","",0,0,1e-06,1e-06
 "b39","rate","indeg outdeg tertius(x) tertiuswindow(3)","one","",0,0,1e-06,1e-06
-"b40","rate","ego(x) tertius(x) tertiuswindow(4.5) intercept","one","",0,1,1e-06,1e-06
+"b40","rate","ego(x) tertius(x) tertiuswindow(4.5) intercept","one","x",0,1,1e-06,1e-06
 "b41","rate","outdeg tertius(x) tertiuswindow(2)","one","",0,0,1e-06,1e-06
 "b42","rate","indeg outdeg tertius(x) tertiuswindow(2) intercept","one","",0,0,1e-06,1e-06
 "b43","rate","outdeg tertius(x) tertiuswindow(2)","one","x",0,0,1e-06,1e-06

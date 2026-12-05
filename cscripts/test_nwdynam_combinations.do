@@ -67,9 +67,6 @@ foreach spec in ///
 		exit 9
 	}
 }
-* a change of the tertius variable together with tertiuswindow() and the intercept in a rate model
-capture runcase b34 rate "tertius(x) tertiuswindow(4.5) intercept" one "x" 0 0
-assert _rc == 198
 * opportunities() with a covariate option or change() needs oppframe(); oppframe() needs opportunities() and an existing frame
 global WINNOFRAME 1
 capture runcase e01 choice "same(g)" one "" 1 0

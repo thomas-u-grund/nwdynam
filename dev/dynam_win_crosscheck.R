@@ -112,9 +112,6 @@ runspec <- function(sp) {
   # a windowed and a weighted inertia in one coordination model are nearly collinear: the likelihood is flat and the estimates are not determined to the tolerance
   if (sp$sub == "choice_coordination" && ((grepl("inertiawindow", sp$opts) && grepl("weightedinertia", sp$opts)) ||
       (grepl("indegwindow", sp$opts) && grepl("weightedindeg", sp$opts)))) { cat(sp$id, "SKIPPED (collinear)\n"); return(invisible()) }
-  # refused by nwdynam: change of the tertius variable with tertiuswindow and intercept (rate)
-  if (sp$sub == "rate" && grepl("tertiuswindow", sp$opts) && grepl("intercept", sp$opts) && length(sp$mk$chg) > 0 &&
-      grepl(paste0("tertius\\(", sp$mk$chg[1], "\\)"), sp$opts)) sp$mk$chg <- character(0)
   cs <- do.call(mkcase, c(list(seed = sp$seed), sp$mk))
   f <- tryCatch(fitgf(cs, sp$form, sp$sub), error = function(e) { cat(sp$id, "SKIPPED:", conditionMessage(e), "\n"); NULL })
   if (is.null(f)) return(invisible())
