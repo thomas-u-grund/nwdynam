@@ -43,7 +43,7 @@ program nwdynam, eclass
 			exit
 		}
 	}
-	syntax [anything(name=netname)] [, SUBMODEL(string) INERTIA RECIP INDEG OUTDEG TRANS CYCLE COMMONSENDER COMMONRECEIVER FOUR NODETRANS SAME(varname numeric) DIFF(varname numeric) SIM(varname numeric) EGO(varname numeric) ALTER(varname numeric) TERTIUS(varname numeric) EGOALTERINT(varlist min=2 max=2) INERTIAWINDOW(string) RECIPWINDOW(string) INDEGWINDOW(string) OUTDEGWINDOW(string) TERTIUSWINDOW(string) WEIGHTEDINERTIA WEIGHTEDRECIP WEIGHTEDINDEG WEIGHTEDOUTDEG OPPORTUNITIES(string) TIE(string) CHange(string) INCREMENT PResent(varname numeric) COMPchange(string) OPPFRAME(string) NETTERMS(string asis) CONTROLS(string) TOTALDEG INERTIADECAY(string) RECIPDECAY(string) INDEGDECAY(string) OUTDEGDECAY(string) RECENCY(string) IGNOREREP(string) INTERCEPT SEED(string) SEQUENTIAL REPLACENETS(string) *]
+	syntax [anything(name=netname)] [, SUBMODEL(string) INERTIA RECIP INDEG OUTDEG TRANS CYCLE COMMONSENDER COMMONRECEIVER FOUR NODETRANS SAME(varname numeric) DIFF(varname numeric) SIM(varname numeric) EGO(varname numeric) ALTER(varname numeric) TERTIUS(varname numeric) EGOALTERINT(varlist min=2 max=2) INERTIAWINDOW(string) RECIPWINDOW(string) INDEGWINDOW(string) OUTDEGWINDOW(string) TERTIUSWINDOW(string) WEIGHTEDINERTIA WEIGHTEDRECIP WEIGHTEDINDEG WEIGHTEDOUTDEG OPPORTUNITIES(string) TIE(string) CHange(string) INCREMENT PResent(varname numeric) COMPchange(string) OPPFRAME(string) NETTERMS(string asis) CONTROLS(string) TOTALDEG INERTIADECAY(string) RECIPDECAY(string) INDEGDECAY(string) OUTDEGDECAY(string) RECENCY(string) IGNOREREP(string) INTERCEPT TRANSFORM(string) TERTIUSAGG(string) FIX(string) SCOREFROM(string) SCORETO(string) SEED(string) SEQUENTIAL REPLACENETS(string) *]
 	// display options of the coefficient table (ci, level(), noci, nopvalues, cformat(), ...); any other option is
 	// refused here with Stata's usual message
 	if `"`replacenets'"' != "" & `"`netterms'"' == "" {
@@ -665,12 +665,35 @@ program nwdynam, eclass
 	local __nwdynam_weightedrecip = 0
 	local __nwdynam_weightedindeg = 0
 	local __nwdynam_weightedoutdeg = 0
+	// transform(effect fn ...): goldfish's transformFun for the weighted effects; fn is sqrt or log1p
+	if `"`transform'"' != "" {
+		local __nwdynam_tw : word count `transform'
+		if mod(`__nwdynam_tw', 2) {
+			di as error "{p 0 0 2}transform(): give pairs of a weighted effect and a function, for example {bf:transform(weightedinertia sqrt)}.{p_end}"
+			error 198
+		}
+		forvalues __nwdynam_ti = 1(2)`__nwdynam_tw' {
+			local __nwdynam_te : word `__nwdynam_ti' of `transform'
+			local __nwdynam_tf : word `=`__nwdynam_ti' + 1' of `transform'
+			if !inlist("`__nwdynam_te'", "weightedinertia", "weightedrecip", "weightedindeg", "weightedoutdeg") | !inlist("`__nwdynam_tf'", "sqrt", "log1p") {
+				di as error "{p 0 0 2}transform(): the effects are weightedinertia, weightedrecip, weightedindeg and weightedoutdeg, the functions sqrt and log1p.{p_end}"
+				error 198
+			}
+			if "``__nwdynam_te''" == "" {
+				di as error "{p 0 0 2}transform(): {bf:`__nwdynam_te'} is not an effect of this model; name it as an option as well.{p_end}"
+				error 198
+			}
+			local __nwdynam_tcode = cond("`__nwdynam_tf'" == "sqrt", 2, 3)
+			local __nwdynam_tset_`__nwdynam_te' = `__nwdynam_tcode'
+		}
+	}
 	if "`weightedinertia'" != "" {
 		if "`submodel'" == "rate" {
 			di as error "{p 0 0 2}weightedinertia only applies to the inertia effect of the choice and choice_coordination sub-models - see {help nwdynam}.{p_end}"
 			error 198
 		}
 		local __nwdynam_weightedinertia = 1
+		if "`__nwdynam_tset_weightedinertia'" != "" local __nwdynam_weightedinertia = `__nwdynam_tset_weightedinertia'
 		local inertia "inertia"
 	}
 	if "`weightedrecip'" != "" {
@@ -679,10 +702,12 @@ program nwdynam, eclass
 			error 198
 		}
 		local __nwdynam_weightedrecip = 1
+		if "`__nwdynam_tset_weightedrecip'" != "" local __nwdynam_weightedrecip = `__nwdynam_tset_weightedrecip'
 		local recip "recip"
 	}
 	if "`weightedindeg'" != "" {
 		local __nwdynam_weightedindeg = 1
+		if "`__nwdynam_tset_weightedindeg'" != "" local __nwdynam_weightedindeg = `__nwdynam_tset_weightedindeg'
 		local indeg "indeg"
 	}
 	if "`weightedoutdeg'" != "" {
@@ -691,6 +716,7 @@ program nwdynam, eclass
 			error 198
 		}
 		local __nwdynam_weightedoutdeg = 1
+		if "`__nwdynam_tset_weightedoutdeg'" != "" local __nwdynam_weightedoutdeg = `__nwdynam_tset_weightedoutdeg'
 		local outdeg "outdeg"
 	}
 
@@ -788,6 +814,33 @@ program nwdynam, eclass
 		local ignorerep = lower("`ignorerep'")
 	}
 
+	capture scalar drop __nwdynam_tstart
+	if "`scorefrom'`scoreto'" != "" {
+		foreach __nwdynam_sx in scorefrom scoreto {
+			if "``__nwdynam_sx''" != "" {
+				capture confirm number ``__nwdynam_sx''
+				if _rc {
+					di as error "{p 0 0 2}`__nwdynam_sx'(): a time is needed.{p_end}"
+					error 198
+				}
+			}
+		}
+		if "`opportunities'`oppframe'`intercept'" != "" | "`submodel'" == "choice_coordination" {
+			di as error "{p 0 0 2}scorefrom() and scoreto() are not available with opportunities(), oppframe(), intercept or submodel(choice_coordination).{p_end}"
+			error 198
+		}
+		if "`scorefrom'" != "" scalar __nwdynam_tstart = `scorefrom'
+	}
+	if "`tertiusagg'" != "" {
+		if !inlist("`tertiusagg'", "mean", "sum", "max", "min") | "`tertius'" == "" {
+			di as error "{p 0 0 2}tertiusagg() takes mean, sum, max or min and needs tertius().{p_end}"
+			error 198
+		}
+		if "`tertiusagg'" != "mean" & (`tertiuswindow' != -1 | "`submodel'" == "choice_coordination" | strpos(" `ignorerep' ", " tertius ")) {
+			di as error "{p 0 0 2}tertiusagg(sum|max|min) is not available with tertiuswindow(), ignorerep(tertius) or submodel(choice_coordination).{p_end}"
+			error 198
+		}
+	}
 	local __nwdynam_active ""
 	local __nwdynam_sep ""
 	local __nwdynam_collabs ""
@@ -796,7 +849,11 @@ program nwdynam, eclass
 		local __nwdynam_isdefault : list posof "`__nwdynam_e'" in __nwdynam_defaulteffs
 		if "``__nwdynam_e''" != "" | (`__nwdynam_anygiven' == 0 & `__nwdynam_isdefault' > 0) {
 			local __nwdynam_ig : list posof "`__nwdynam_e'" in ignorerep
-			local __nwdynam_active "`__nwdynam_active'`__nwdynam_sep'`=cond(`__nwdynam_ig' > 0, 2, 1)'"
+			local __nwdynam_av = cond(`__nwdynam_ig' > 0, 2, 1)
+			if "`__nwdynam_e'" == "tertius" & "`tertiusagg'" != "" {
+				local __nwdynam_av = cond("`tertiusagg'" == "sum", 3, cond("`tertiusagg'" == "max", 4, cond("`tertiusagg'" == "min", 5, `__nwdynam_av')))
+			}
+			local __nwdynam_active "`__nwdynam_active'`__nwdynam_sep'`__nwdynam_av'"
 			local __nwdynam_collabs "`__nwdynam_collabs' `__nwdynam_e'"
 			local __nwdynam_nactive = `__nwdynam_nactive' + 1
 		}
@@ -1002,6 +1059,7 @@ program nwdynam, eclass
 
 	tempname __nwdynam_events
 	mata: `__nwdynam_events' = *(`netobj'->get_eventlist())
+	if "`scoreto'" != "" mata: `__nwdynam_events' = `__nwdynam_events'[selectindex(`__nwdynam_events'[., 3] :<= `scoreto'), .]
 	mata: st_numscalar("__nwdynam_nevents", rows(`__nwdynam_events'))
 	local nevents = __nwdynam_nevents
 	scalar drop __nwdynam_nevents
@@ -1188,6 +1246,31 @@ program nwdynam, eclass
 	capture scalar drop __nwdynam_sequential
 	scalar __nwdynam_sequential = ("`sequential'" != "")
 	local __nwdynam_frame = c(frame)
+	capture matrix drop __nwdynam_fix
+	if `"`fix'"' != "" {
+		local __nwdynam_fl "`=cond("`intercept'" != "" & "`submodel'" == "rate", "Intercept ", "")'`__nwdynam_collabs'"
+		local __nwdynam_nfl : word count `__nwdynam_fl'
+		matrix __nwdynam_fix = J(1, `__nwdynam_nfl', .)
+		local __nwdynam_fixnames ""
+		foreach __nwdynam_fe of local fix {
+			gettoken __nwdynam_fn __nwdynam_fv : __nwdynam_fe, parse("=")
+			local __nwdynam_fv = subinstr("`__nwdynam_fv'", "=", "", 1)
+			capture confirm number `__nwdynam_fv'
+			local __nwdynam_fp : list posof "`__nwdynam_fn'" in __nwdynam_fl
+			if _rc | `__nwdynam_fp' == 0 {
+				di as error "{p 0 0 2}fix(): give effect=value pairs for the effects of the model, for example {bf:fix(inertia=0.5)}; the effects are: `__nwdynam_fl'.{p_end}"
+				capture matrix drop __nwdynam_fix
+				exit 198
+			}
+			matrix __nwdynam_fix[1, `__nwdynam_fp'] = `__nwdynam_fv'
+			local __nwdynam_fixnames "`__nwdynam_fixnames' `__nwdynam_fn'"
+		}
+		if `: word count `__nwdynam_fixnames'' >= `__nwdynam_nfl' {
+			di as error "{p 0 0 2}fix(): at least one effect must be left free.{p_end}"
+			capture matrix drop __nwdynam_fix
+			exit 198
+		}
+	}
 	capture noisily {
 		if "`submodel'" == "choice" {
 			mata: DynamChoiceFitMulti(`__nwdynam_events', `nodes', (`__nwdynam_active'), `__nwdynam_same', `__nwdynam_diff', `__nwdynam_sim', `__nwdynam_alter', `__nwdynam_tertius', `__nwdynam_egoalterint1', `__nwdynam_egoalterint2', `__nwdynam_windowinertia', `__nwdynam_windowrecip', `__nwdynam_windowtertius', `__nwdynam_weightedinertia', `__nwdynam_weightedrecip', `__nwdynam_weightedindeg', `__nwdynam_weightedoutdeg', `__nwdynam_n1', `__nwdynam_oppmat', `__nwdynam_tiemat', `__nwdynam_chg', "__nwdynam_b", "__nwdynam_V", "__nwdynam_ll")
@@ -1258,6 +1341,9 @@ program nwdynam, eclass
 		ereturn local present "`present'"
 		ereturn local compchange "`compchange'"
 	}
+	capture scalar drop __nwdynam_tstart
+	capture matrix drop __nwdynam_fix
+	ereturn local fixed "`=trim("`__nwdynam_fixnames'")'"
 	ereturn local fitid "`__nwdynam_fitid'"
 	// the last fit of the rate model with intercept and the last fit of the choice model stay available for nwdynamsim
 	if "`__nwdynam_fitid'" != "" & ("`submodel'" == "choice" | ("`submodel'" == "rate" & "`intercept'" != "")) {
@@ -1276,7 +1362,12 @@ program nwdynam, eclass
 	local __nwdynam_k = colsof(e(b))
 	forvalues __nwdynam_j = 1/`__nwdynam_k' {
 		local __nwdynam_v = el(e(V), `__nwdynam_j', `__nwdynam_j')
-		if missing(`__nwdynam_v') | `__nwdynam_v' <= 0 {
+		local __nwdynam_wj : word `__nwdynam_j' of `__nwdynam_collabs'
+		local __nwdynam_wfx : list posof "`__nwdynam_wj'" in __nwdynam_fixnames
+		if `__nwdynam_wfx' > 0 {
+			// fixed by fix()
+		}
+		else if missing(`__nwdynam_v') | `__nwdynam_v' <= 0 {
 			local __nwdynam_bad "`__nwdynam_bad' `: word `__nwdynam_j' of `__nwdynam_collabs''"
 		}
 		else if sqrt(`__nwdynam_v') > 100 {

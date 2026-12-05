@@ -39,6 +39,7 @@ capture mata: mata drop dynam_nat_eval()
 capture mata: mata drop dynam_nat_eval_nr()
 capture mata: mata drop dynam_nat_eval_d1()
 capture mata: mata drop dynam_nat_optimize()
+capture mata: mata drop dynam_nat_optimize0()
 capture mata: mata drop dynam_nat_warm()
 capture mata: mata drop dynam_rateint_accept()
 capture mata: mata drop dynam_rateint_newton()
@@ -604,6 +605,7 @@ void DynamNat::setup(real scalar model, pointer(class DynamState scalar) scalar 
 	real scalar nev, hasopp, hastie, M, nres, nchg, ncomp, hasinit
 	real colvector gend, blob, pv, xb
 	real rowvector hdr
+	real scalar tstart0
 	real matrix cvc, pc, pin
 	real scalar nx, need
 	pointer scalar px
@@ -641,7 +643,10 @@ void DynamNat::setup(real scalar model, pointer(class DynamState scalar) scalar 
 		errprintf("{p 0 0 2}nwdynam: totaldeg and the decay and recency terms need the newer compiled plugin of this version of nwdynam; the plugin installed for your platform is older. Reinstall the package with {bf:net install nwdynam, replace}.{p_end}\n")
 		exit(3495)
 	}
-	hdr = (need, model, (*pS).n, nev, n1, M, hasopp, hastie, win5[1..4], wgt4, active, J(1, 20 - M, 0), nchg, ncomp, hasinit, win5[5], rows(xb))
+	tstart0 = st_numscalar("__nwdynam_tstart")
+	if (rows(tstart0) == 0) tstart0 = -1e300
+	else if (missing(tstart0)) tstart0 = -1e300
+	hdr = (need, model, (*pS).n, nev, n1, M, hasopp, hastie, win5[1..4], wgt4, active, J(1, 20 - M, 0), nchg, ncomp, hasinit, win5[5], rows(xb), tstart0)
 	blob = hdr' \ vec(((*pS).events, gend)')
 	if (nchg > 0) blob = blob \ vec(cvc')
 	if (ncomp > 0) blob = blob \ vec(pc')
@@ -667,10 +672,16 @@ void dynam_nat_eval(real scalar todo, real rowvector theta, pointer(class DynamN
 	real scalar k, pt
 	string scalar argstr
 	real colvector res
+	real rowvector fx, th
 
 	pt = (*pN).Pt
+	fx = st_matrix("__nwdynam_fix")
+	th = theta
+	if (rows(fx) > 0) {
+		for (k = 1; k <= pt; k++) if (!missing(fx[k])) th[k] = fx[k]
+	}
 	argstr = "20 " + strofreal((*pN).L, "%18.0f") + " " + strofreal(min((todo, 2))) + " " + strofreal(pt)
-	for (k = 1; k <= pt; k++) argstr = argstr + " " + strofreal(theta[k], "%25.17g")
+	for (k = 1; k <= pt; k++) argstr = argstr + " " + strofreal(th[k], "%25.17g")
 	stata("plugin call dynamnative v1 v2, " + char(34) + argstr + char(34))
 	res = st_data((1::(1 + pt + (todo >= 2 ? pt * pt : 0))), 2)
 	y = res[1]
@@ -681,6 +692,18 @@ void dynam_nat_eval(real scalar todo, real rowvector theta, pointer(class DynamN
 	}
 	if (todo >= 1) g = res[2::(1 + pt)]'
 	if (todo >= 2) H = rowshape(res[(2 + pt)::(1 + pt + pt * pt)], pt)
+	// fixed parameters: no gradient, an identity block in the Hessian (the optimiser never moves them)
+	if (rows(fx) > 0) {
+		for (k = 1; k <= pt; k++) {
+			if (missing(fx[k])) continue
+			if (todo >= 1) g[k] = 0
+			if (todo >= 2) {
+				H[k, .] = J(1, pt, 0)
+				H[., k] = J(pt, 1, 0)
+				H[k, k] = -1
+			}
+		}
+	}
 }
 
 // the same evaluator with the two argument slots of dynam_rateint_newton()
@@ -770,6 +793,22 @@ real rowvector dynam_nat_warm(pointer(class DynamNat scalar) scalar pN, real row
 	Fills theta_hat, V, ll.
 */
 void dynam_nat_optimize(pointer(class DynamNat scalar) scalar pN, real scalar mode, real rowvector theta0data,
+		real rowvector theta_hat, real matrix V, real scalar ll) {
+	real rowvector fx
+	real scalar k
+	dynam_nat_optimize0(pN, mode, theta0data, theta_hat, V, ll)
+	fx = st_matrix("__nwdynam_fix")
+	if (rows(fx) > 0) {
+		for (k = 1; k <= cols(theta_hat); k++) {
+			if (missing(fx[k])) continue
+			theta_hat[k] = fx[k]
+			V[k, .] = J(1, cols(V), 0)
+			V[., k] = J(rows(V), 1, 0)
+		}
+	}
+}
+
+void dynam_nat_optimize0(pointer(class DynamNat scalar) scalar pN, real scalar mode, real rowvector theta0data,
 		real rowvector theta_hat, real matrix V, real scalar ll) {
 	transmorphic S_opt
 	real rowvector theta0, th2

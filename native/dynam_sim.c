@@ -77,7 +77,7 @@ typedef int64_t nwint;
 
 #define DYNAM_PROTOCOL 6   /* 6 adds the effect slots totaldeg and the extra terms XT_DINERTIA..XT_RRR; a blob of protocol 5 is still read as before */
 #define NOWIN 1e300
-#define HDR 41
+#define HDR 42
 #define XMAXL 16
 #define XMAXT 32
 #define XMAXA 16
@@ -113,6 +113,7 @@ typedef struct {
 	int M, hasopp, hastie;
 	double win[5], wgt[4];      /* windows: inertia, recip, indeg, outdeg, tertius */
 	double act[20];
+	double tstart;     /* events before this time update the state but are not scored (choice and rate without intercept) */
 	double *ev;        /* N x 5 */
 	double *cov[7];    /* each n (values at the start) */
 	nwint C;           /* number of change events */
@@ -876,6 +877,34 @@ static double xt_stat(const Spec *sp, const State *st, int t, nwint a, nwint b) 
 /* ------------------------------------------------------------------
    Statistics of one candidate vector. X is P x n (row k = k-th active effect)
    ------------------------------------------------------------------ */
+/* weighted effects with a transformation (goldfish transformFun): the weight flag is 1 = counts, 2 = sqrt of the count, 3 = log(1 + count) */
+/* tertius with another aggregation (goldfish aggregateFun): act code 3 = sum, 4 = max, 5 = min of the attribute over the in-neighbours (0 for none) */
+static void tertius_agg(const Spec *sp, const State *st, int code, double *x) {
+	nwint n = sp->n, a, j;
+	for (j = 0; j < n; j++) {
+		double v = 0.0;
+		int any = 0;
+		for (a = 0; a < n; a++) {
+			double c;
+			if (!st->Ab[a * n + j]) continue;
+			c = st->cv[4][a];
+			if (!any) v = c;
+			else if (code == 3) v += c;
+			else if (code == 4) { if (c > v) v = c; }
+			else { if (c < v) v = c; }
+			any = 1;
+		}
+		x[j] = v;
+	}
+}
+
+static void wtransform(double code, double *x, nwint n) {
+	nwint j;
+	if (code < 1.5) return;
+	if (code < 2.5) for (j = 0; j < n; j++) x[j] = sqrt(x[j] > 0.0 ? x[j] : 0.0);
+	else for (j = 0; j < n; j++) x[j] = log(1.0 + (x[j] > 0.0 ? x[j] : 0.0));
+}
+
 static void choice_stats(const Spec *sp, const State *st, nwint s, double *X, double *tmp) {
 	nwint n = sp->n, j, k, l;
 	int q;
@@ -922,11 +951,16 @@ static void choice_stats(const Spec *sp, const State *st, nwint s, double *X, do
 		case 15: for (j = 0; j < n; j++) x[j] = st->cv[5][s] * st->cv[6][j]; break;
 		case 16:
 			if (st->W[4]) for (j = 0; j < n; j++) x[j] = isnan(st->tstat[j]) ? 0.0 : st->tstat[j];   /* goldfish turns a missing statistic into 0 */
+			else if (sp->act[sp->eff[q] - 1] >= 3.0) tertius_agg(sp, st, (int)sp->act[sp->eff[q] - 1], x);
 			else for (j = 0; j < n; j++) x[j] = (st->inA[j] > 0.0) ? st->tnum[j] / st->inA[j] : 0.0;
 			break;
 		case 17: for (j = 0; j < n; j++) x[j] = sp->tie[s * n + j]; break;
 		case 18: for (j = 0; j < n; j++) x[j] = ((sp->wgt[2] != 0.0) ? st->inV[j] : st->inS[j]) + ((sp->wgt[3] != 0.0) ? st->outV[j] : st->outS[j]); break;
 		}
+		if (sp->eff[q] == 1) wtransform(sp->wgt[0], x, n);
+		else if (sp->eff[q] == 2) wtransform(sp->wgt[1], x, n);
+		else if (sp->eff[q] == 3) wtransform(sp->wgt[2], x, n);
+		else if (sp->eff[q] == 8) wtransform(sp->wgt[3], x, n);
 		if (sp->eff[q] >= 100) { int t = sp->eff[q] - 100; for (j = 0; j < n; j++) x[j] = xt_stat(sp, st, t, s, j); }
 		if (eff_ign(sp, sp->eff[q])) for (j = 0; j < n; j++) if (A[s * n + j]) x[j] = 0.0;
 	}
@@ -952,6 +986,7 @@ static void rate_stats(const Spec *sp, const State *st, double *X, int icpt) {
 		case 4: for (j = 0; j < n; j++) x[j] = st->nt[j]; break;
 		case 5:
 			if (st->W[4]) for (j = 0; j < n; j++) x[j] = isnan(st->tstat[j]) ? 0.0 : st->tstat[j];   /* goldfish turns a missing statistic into 0 */
+			else if (sp->act[sp->eff[q] - 1] >= 3.0) tertius_agg(sp, st, (int)sp->act[sp->eff[q] - 1], x);
 			else for (j = 0; j < n; j++) x[j] = (st->inA[j] > 0.0) ? st->tnum[j] / st->inA[j] : 0.0;
 			break;
 		case 6:
@@ -965,6 +1000,8 @@ static void rate_stats(const Spec *sp, const State *st, double *X, int icpt) {
 		case 7: for (j = 0; j < n; j++) x[j] = st->lastS[j] < -1e299 ? 0.0 : 1.0 / (st->tnow - st->lastS[j] + 1.0); break;
 		case 8: for (j = 0; j < n; j++) x[j] = st->lastR[j] < -1e299 ? 0.0 : 1.0 / (st->tnow - st->lastR[j] + 1.0); break;
 		}
+		if (sp->eff[q] == 1) wtransform(sp->wgt[2], x, n);
+		else if (sp->eff[q] == 2) wtransform(sp->wgt[3], x, n);
 	}
 }
 
@@ -977,7 +1014,7 @@ static int eval_softmax(const Spec *sp, const double *theta, int todo, double *l
 	int P = sp->P, k, l, rc = 0, choice = (sp->model == M_CHOICE);
 	double *X = NULL, *lp = NULL, *Pr = NULL, *m = NULL, *E = NULL, *tmp = NULL, mx, sumP, lrsum;
 	double L = 0.0;
-	int fresh = 1;
+	int fresh = 1, sk = 0;
 
 	if ((rc = state_init(sp, &st)) != 0) { state_free(&st); return rc; }
 	X = (double *)malloc((size_t)P * (size_t)n * sizeof(double));
@@ -1026,7 +1063,8 @@ static int eval_softmax(const Spec *sp, const double *theta, int todo, double *l
 		sumP = 0.0;
 		for (j = 0; j < n; j++) { Pr[j] = exp(lp[j] - mx); sumP += Pr[j]; }
 		lrsum = mx + log(sumP);
-		L += lp[choice ? r : s] - lrsum;
+		sk = (sp->ev[5 * i + 2] < sp->tstart);
+		if (!sk) L += lp[choice ? r : s] - lrsum;
 		for (j = 0; j < n; j++) Pr[j] /= sumP;
 		if (g_po) {
 			if (g_po->write && g_po->nrec < g_po->cap) {
@@ -1042,9 +1080,9 @@ static int eval_softmax(const Spec *sp, const double *theta, int todo, double *l
 			double a = 0.0;
 			for (j = 0; j < n; j++) a += x[j] * Pr[j];
 			m[k] = a;
-			g[k] += x[choice ? r : s] - a;
+			if (!sk) g[k] += x[choice ? r : s] - a;
 		}
-		if (todo >= 2) {
+		if (todo >= 2 && !sk) {
 			for (k = 0; k < P * P; k++) E[k] = 0.0;
 			for (j = 0; j < n; j++) {
 				double pj = Pr[j];
@@ -1415,6 +1453,7 @@ static int spec_read(Spec *sp, nwint L) {
 	sp->hastie = (int)sp->blob[7];
 	for (k = 0; k < 4; k++) { sp->win[k] = sp->blob[8 + k]; sp->wgt[k] = sp->blob[12 + k]; }
 	sp->win[4] = sp->blob[39];
+	sp->tstart = sp->blob[41];
 	for (k = 0; k < 20; k++) sp->act[k] = sp->blob[16 + k];
 	sp->P = 0;
 	for (k = 0; k < sp->M && k < 20; k++) if (sp->act[k] != 0.0) { sp->eff[sp->P++] = k + 1; sp->ign[k + 1 < 20 ? k + 1 : 19] = (sp->act[k] == 2.0); }

@@ -61,6 +61,11 @@
 {opt tie(netname)}
 {opt netterms(string)}
 {opt replacenets(netlist)}
+{opt transform(effect fn ...)}
+{opt tertiusagg(fn)}
+{opt fix(effect=value ...)}
+{opt scorefrom(#)}
+{opt scoreto(#)}
 {opt ignorerep(string)}
 {opt change(varname netname [...])}
 {opt increment}
@@ -129,6 +134,11 @@
 {synopt:{opt tie(netname)}}choice and choice_coordination sub-models - presence in another network, an ordinary one or one that changes over time; see {bf:Description} below{p_end}
 {synopt:{opt netterms(terms)}}choice and choice_coordination sub-models - effects on other networks (tie, closure effects, mixed closures with two networks) and {opt tertiusdiff}, each with its own {opt window()}, {opt weighted} and {opt ignorerep}; see {bf:Effects on other networks} below{p_end}
 {synopt:{opt replacenets(netlist)}}event networks of {opt netterms()} whose event values are new values of the dyad (a dyadic covariate that changes over time) instead of increments{p_end}
+{synopt:{opt transform(effect fn ...)}}weighted effects - apply {it:fn} ({bf:sqrt} or {bf:log1p}) to the count of the named weighted effect ({bf:weightedinertia}, {bf:weightedrecip}, {bf:weightedindeg}, {bf:weightedoutdeg}); goldfish's {it:transformFun}{p_end}
+{synopt:{opt tertiusagg(fn)}}{opt tertius()} - aggregate the attribute of the in-neighbours by {bf:mean} (default), {bf:sum}, {bf:max} or {bf:min}; goldfish's {it:aggregateFun}; not with {opt tertiuswindow()}{p_end}
+{synopt:{opt fix(effect=value ...)}}keep the named coefficients at the given values and estimate the others; goldfish's {it:fixedParameters}. The fixed coefficients have no standard error and are listed in {cmd:e(fixed)}{p_end}
+{synopt:{opt scorefrom(#)}}events before this time update the network but do not enter the likelihood; goldfish's {it:startTime}. Not with {opt intercept}, {opt opportunities()} or {opt submodel(choice_coordination)}{p_end}
+{synopt:{opt scoreto(#)}}events after this time are left out; goldfish's {it:endTime}{p_end}
 {synopt:{opt ignorerep(effects)}}choice and choice_coordination sub-models - the named effects are set to 0 for the pairs that already have a tie in the dependent network{p_end}
 
 {syntab:Time-varying covariates}
