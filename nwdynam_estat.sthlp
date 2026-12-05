@@ -29,6 +29,7 @@ estimation results on screen are not those of the fit in memory (for example aft
 {p2col :{cmd:estat changepoints}}change points in the log likelihood of the event sequence{p_end}
 {p2col :{cmd:estat choiceplot}}rank of the realised receiver by the fitted probability (choice sub-models){p_end}
 {p2col :{cmd:estat rateplot}}observed and expected events per actor and per period (rate sub-model){p_end}
+{p2col :{cmd:estat residuals}}standardised residual of every event (choice and rate without intercept){p_end}
 {p2col :{cmd:estat simulate}}draw the receivers of all events from the fitted choice model{p_end}
 {p2col :{cmd:estat gof}}observed event sequence against simulated ones (choice sub-model){p_end}
 {p2colreset}{...}
@@ -49,6 +50,8 @@ estimation results on screen are not those of the fit in memory (for example aft
 {p 8 16 2}{cmd:estat choiceplot} [{cmd:,} {opt top:k(numlist)} {opt maxran:k(#)} {opt fra:me(name)} {opt replace} {opt nopl:ot} {opt na:me(name)} {opt sav:ing(filename)} {opt exp:ort(filename [, options])} {opt maxr:ows(#)} {it:twoway_options}]{p_end}
 
 {p 8 16 2}{cmd:estat rateplot} [{cmd:,} {opt ov:er(actor|time)} {opt per:iods(#)} {opt topa:ctors(#)} {opt lab:el(#)} {opt fra:me(name)} {opt replace} {opt nopl:ot} {opt na:me(name)} {opt sav:ing(filename)} {opt exp:ort(filename [, options])} {opt maxr:ows(#)} {it:twoway_options}]{p_end}
+
+{p 8 16 2}{cmd:estat residuals} {cmd:,} {opt fra:me(name)} [{opt replace} {opt win:dow(#)}]{p_end}
 
 {p 8 16 2}{cmd:estat simulate} {cmd:,} {opt ns:im(#)} {opt fra:me(name)} [{opt seed(#)} {opt replace}]{p_end}
 
@@ -140,6 +143,9 @@ the share of events whose reverse dyad occurred earlier (reciprocity), whose own
 two-path of earlier events, and the standard deviation of the number of events received per actor. For each statistic it reports the observed value, the simulated mean
 and standard deviation and the two one-sided proportions of simulated values at least and at most the observed one (counting the observed sequence). A small
 value means that the fitted model does not reproduce that feature; the check is conditional on the senders and times. It is stored in {cmd:r(gof)}.
+
+{pstd}
+{cmd:estat residuals} stores, for every event, the log probability of the observed receiver (sender in the rate model) {bf:ll}, its expectation {bf:expll} and standard deviation {bf:sdll} under the fitted model over all candidates, and the standardised residual {bf:resid} = (ll - expll) / sdll. With {opt window(#)} the residuals of consecutive blocks of # events are added and divided by the square root of their number ({bf:wresid}); for a model that fits these are approximately standard normal, so a drift or a run of large values over time points to a change in the effects (see {cmd:estat changepoints}). The command works on {cmd:estat eventprob} and is not available for the coordination model or the rate model with intercept.
 
 {title:Examples}
 

@@ -49,6 +49,10 @@ program define nwdynam_estat, rclass
 		nwdynam_estat_rateplot `rest'
 		return add
 	}
+	else if "`subcmd'" == "residuals" {
+		nwdynam_estat_residuals `rest'
+		return add
+	}
 	else if "`subcmd'" == "simulate" {
 		nwdynam_estat_simulate `rest'
 		return add
@@ -883,4 +887,63 @@ program define nwdynam_estat_gof, rclass
 	di as txt "{p 0 0 2}reciprocity, repetition, transitive, cyclic: the share of events whose reverse dyad, own dyad, a transitive or a cyclic two-path occurred earlier; indegree_sd: the standard deviation of the number of events received per actor. A small P value in one tail means the model does not reproduce the statistic.{p_end}"
 	return matrix gof = `G'
 	return scalar nsim = `nsim'
+end
+
+
+* ---------------------------------------------------------------------------------------------------------------------
+* estat residuals: standardised residual of every event (log probability of the observed choice against its expectation and
+* variance under the model), and the sum over windows of events (approximately standard normal under the model)
+capture program drop nwdynam_estat_residuals
+program define nwdynam_estat_residuals, rclass
+	syntax , FRAme(name) [REPLACE WINdow(integer 0)]
+	_nwdynam_estat_check
+	if "`e(submodel)'" == "choice_coordination" | ("`e(submodel)'" == "rate" & strpos("`e(effects)'", "Intercept") > 0) {
+		di as err "{p 0 0 2}estat residuals is available for the sub-models {bf:choice} and {bf:rate} without intercept.{p_end}"
+		exit 198
+	}
+	if `window' < 0 {
+		di as err "window() must be 0 or a positive number of events"
+		exit 198
+	}
+	_nwdynam_estat_frame `frame' `replace'
+	tempname tmp
+	quietly estat eventprob, frame(`tmp') replace
+	local fr = c(frame)
+	frame `tmp' {
+		quietly gen double __lp = ln(p) if p > 0
+		quietly gen double __plp = p * __lp if p > 0
+		quietly gen double __plp2 = p * __lp^2 if p > 0
+		quietly gen double __obsll = observed * __lp if p > 0
+		quietly collapse (sum) __plp __plp2 __obsll (first) time, by(event)
+		quietly gen double expll = __plp
+		quietly gen double sdll = sqrt(max(__plp2 - __plp^2, 0))
+		quietly gen double ll = __obsll
+		quietly gen double resid = (ll - expll) / sdll if sdll > 1e-12
+		keep event time ll expll sdll resid
+		sort event
+		if `window' > 0 {
+			quietly gen long window = ceil(_n / `window')
+			quietly gen double __n = resid < .
+			quietly gen double __r = resid
+			quietly replace __r = 0 if __r >= .
+			quietly bysort window: egen double __sr = total(__r)
+			quietly bysort window: egen double __sn = total(__n)
+			quietly gen double wresid = __sr / sqrt(__sn) if __sn > 0
+			drop __n __r __sr __sn
+		}
+		quietly summarize resid
+		local m = r(mean)
+		local sd = r(sd)
+		local nn = r(N)
+	}
+	frame copy `tmp' `frame'
+	capture frame drop `tmp'
+	di
+	di as txt "Standardised residuals of the events (log probability of the observed choice minus its expectation, divided by its standard deviation under the model)"
+	di as txt "  Events: " as res `nn' as txt "   mean: " as res %9.5f `m' as txt "   sd: " as res %9.5f `sd' as txt "   (about 0 and 1 for a model that fits)"
+	di as txt "  Frame " as res "`frame'" as txt ": event, time, ll, expll, sdll, resid" cond(`window' > 0, ", window, wresid (sum over each window of events divided by the square root of their number)", "") "."
+	return scalar N = `nn'
+	return scalar mean = `m'
+	return scalar sd = `sd'
+	return local frame "`frame'"
 end
