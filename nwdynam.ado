@@ -22,6 +22,27 @@ program nwdynam, eclass
 			exit
 		}
 	}
+	// a string variable in same(): only whether two actors share a value matters, so the command runs with the
+	// variable encoded (levels in alphabetical order, an empty string is a missing value) and the string is put back
+	// afterwards (_nwstrcat of nwcommands). The other covariate options use the values as numbers and keep refusing strings.
+	if ustrregexm(`"`0'"', "(?i)(?<![A-Za-z0-9_])same\(\s*([A-Za-z0-9_]+)\s*\)") {
+		local __dy_v = ustrregexs(1)
+		capture confirm string variable `__dy_v', exact
+		if !_rc {
+			local __dy_rest = ustrregexrf(`"`0'"', "(?i)(?<![A-Za-z0-9_])same\(\s*[A-Za-z0-9_]+\s*\)", " ")
+			if ustrregexm(`"`__dy_rest'"', "(?<![A-Za-z0-9_])`__dy_v'(?![A-Za-z0-9_])") {
+				di as err "{p 0 0 2}{bf:`__dy_v'} is a string variable: {opt same()} takes it, but the other covariate options use the values as numbers. Use a numeric variable there.{p_end}"
+				exit 109
+			}
+			capture findfile _nwstrcat.ado
+			if _rc {
+				di as err "{p 0 0 2}{bf:`__dy_v'} is a string variable: {opt same()} with a string variable needs a current nwcommands. Update nwcommands, or {bf:encode} the variable first.{p_end}"
+				exit 109
+			}
+			_nwstrcat `__dy_v' : nwdynam `0'
+			exit
+		}
+	}
 	syntax [anything(name=netname)] [, SUBMODEL(string) INERTIA RECIP INDEG OUTDEG TRANS CYCLE COMMONSENDER COMMONRECEIVER FOUR NODETRANS SAME(varname numeric) DIFF(varname numeric) SIM(varname numeric) EGO(varname numeric) ALTER(varname numeric) TERTIUS(varname numeric) EGOALTERINT(varlist min=2 max=2) INERTIAWINDOW(string) RECIPWINDOW(string) INDEGWINDOW(string) OUTDEGWINDOW(string) TERTIUSWINDOW(string) WEIGHTEDINERTIA WEIGHTEDRECIP WEIGHTEDINDEG WEIGHTEDOUTDEG OPPORTUNITIES(string) TIE(string) CHange(string) INCREMENT PResent(varname numeric) COMPchange(string) OPPFRAME(string) NETTERMS(string asis) IGNOREREP(string) INTERCEPT SEED(string) SEQUENTIAL *]
 	// display options of the coefficient table (ci, level(), noci, nopvalues, cformat(), ...); any other option is
 	// refused here with Stata's usual message

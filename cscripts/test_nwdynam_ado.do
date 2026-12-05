@@ -218,12 +218,12 @@ capture noisily nwdynam chatlog, submodel(rate) sim(floor)
 assert _rc == 198
 di as text "  correctly rejected sim() under submodel(rate) (rc=" _rc ")"
 
-* same() requires a numeric variable - a string variable is rejected by
+* diff() requires a numeric variable (same() also takes a string variable, see test_nwdynam_strsame) - a string variable is rejected by
 * the syntax parser itself (declared `varname numeric`, matching
 * nwrem.ado's own covsnd() convention - see test_nwrem_ado.do's own
 * comment on this same "caught before the body ever runs" situation).
 gen str1 floorstr = "a"
-capture noisily nwdynam chatlog, same(floorstr)
+capture noisily nwdynam chatlog, diff(floorstr)
 assert _rc == 109
 di as text "  correctly rejected non-numeric same() (rc=" _rc ")"
 

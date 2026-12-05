@@ -83,7 +83,7 @@
 {synopt:{opt commonreceiver}}choice sub-model only - two-path closure (common receiver){p_end}
 {synopt:{opt four}}choice and choice_coordination sub-models - three-path closure{p_end}
 {synopt:{opt nodetrans}}all sub-models - embeddedness in transitive structures{p_end}
-{synopt:{opth same(varname)}}choice and choice_coordination sub-models - homophily on a per-actor covariate{p_end}
+{synopt:{opth same(varname)}}choice and choice_coordination sub-models - homophily on a per-actor covariate; may be a string variable{p_end}
 {synopt:{opth diff(varname)}}choice and choice_coordination sub-models - heterophily (absolute difference) on a per-actor covariate{p_end}
 {synopt:{opth sim(varname)}}choice and choice_coordination sub-models - homophily by similarity (negative absolute difference) on a per-actor covariate{p_end}
 {synopt:{opth ego(varname)}}rate sub-model only - the candidate's own covariate value, no comparison{p_end}
@@ -519,6 +519,14 @@ exactly one row. Without {bf:_nwnode} the dataset must have exactly one row per 
 	{cmd:nwdynam mynet, same(floor)}
 
 {pstd}
+{opt same()} also takes a string variable, because only whether two actors share a value matters. The variable is
+encoded for the fit (levels in alphabetical order) and put back afterwards, so the data in memory are unchanged and
+the estimates equal those of the encoded variable. An empty string counts as a missing value and is refused
+(error 416), like a missing number. The other covariate options use the values as numbers and refuse a string
+variable (error 109), also when the same string variable is given to {opt same()}. Needs a current nwcommands (the
+helper {cmd:_nwstrcat}); without it the command stops with a message.
+
+{pstd}
 Every effect is evaluated fresh at each event from the event history strictly prior to that
 event (no lookahead). The covariate effects use the covariate values of the dataset, which hold
 for the whole log unless {opt change()} lets them change over time (next section).
@@ -698,6 +706,11 @@ Reinstall the package with {bf:net install nwdynam, replace} (and restart Stata)
 	{cmd:. nwload chat, xvars}
 	{cmd:. generate dept = _n <= 4}
 	{cmd:. nwdynam chat, inertia recip indeg same(dept)}
+
+{pstd}The same homophily effect with the department as a string variable:{p_end}
+
+	{cmd:. generate str6 deptname = cond(dept, "sales", "tech")}
+	{cmd:. nwdynam chat, inertia recip indeg same(deptname)}
 
 {pstd}Does a per-actor covariate on its own predict how often an actor initiates the next event:{p_end}
 

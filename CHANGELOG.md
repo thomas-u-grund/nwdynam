@@ -5,6 +5,10 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **`same()` takes a string variable.** Only whether two actors share a value matters, so the variable is encoded for the fit (levels in alphabetical order) and put back afterwards; the estimates are those of the encoded variable and the data in memory are unchanged. An empty string counts as a missing value (error 416), like a missing number. The other covariate options still refuse string variables (error 109), also when the same variable is given to `same()`. Uses the core helper `_nwstrcat`. No change for numeric variables.
+
 ### Changed
 - Help: the link at the top of `nwdynam` and `nwdynam estat` points to the existing section of `nwtopical` (the old anchor did not exist).
 - Help: `nwdynam.sthlp` states the definitions of the default statistics plainly: `inertia` and `recip` are 0/1 tie indicators, not event counts; `indeg` and `outdeg` count distinct actors with a tie; the closure effects count paths of tie indicators; `nodetrans`; what the weighted options change; the closure effects have no weighted form.
