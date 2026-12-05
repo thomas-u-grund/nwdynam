@@ -60,6 +60,7 @@
 {opt oppframe(framename)}
 {opt tie(netname)}
 {opt netterms(string)}
+{opt replacenets(netlist)}
 {opt ignorerep(string)}
 {opt change(varname netname [...])}
 {opt increment}
