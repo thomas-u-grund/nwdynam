@@ -1,7 +1,7 @@
 {smcl}
 {* *! version 1.11.3  01dec2026 author: Thomas Grund}{...}
 {marker topic}
-{helpb nwtopical##analysis_dynamicmodels:[NW-2.6.8] Dynamic & Event-Based Models}
+{helpb nwtopical##models:Statistical models (separate packages)}
 
 
 {title:Title}
