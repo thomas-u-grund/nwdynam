@@ -2057,6 +2057,173 @@ real rowvector dyi_choicestat(real scalar i, real scalar j, real matrix G, real 
 	return(out)
 }
 
+
+/* ---- DyNAM-i simulation (nwdynamisim) ---- */
+void dyi_store_last(string scalar sub, string matrix EFF, real matrix ATT, real matrix NETS, real rowvector WIN, real scalar n, real rowvector B, real rowvector trange)
+{
+	external transmorphic scalar __nwi_last
+	external real matrix __nwi_ready
+	if (rows(__nwi_ready) == 0) {
+		__nwi_last = asarray_create("string", 1)
+		__nwi_ready = 1
+	}
+	asarray(__nwi_last, sub + "_EFF", EFF)
+	asarray(__nwi_last, sub + "_ATT", ATT)
+	asarray(__nwi_last, sub + "_NETS", NETS)
+	asarray(__nwi_last, sub + "_WIN", WIN)
+	asarray(__nwi_last, sub + "_n", n)
+	asarray(__nwi_last, sub + "_B", B)
+	asarray(__nwi_last, sub + "_t", trange)
+}
+
+real scalar dyi_nextexpiry(real matrix HP, real scalar t, real rowvector WIN)
+{
+	real scalar w, k, tb, e
+	tb = .
+	if (rows(HP) == 0) return(tb)
+	for (w = 1; w <= cols(WIN); w++) {
+		for (k = 1; k <= rows(HP); k++) {
+			e = HP[k, 1] + WIN[w]
+			if (e > t) {
+				if (missing(tb)) tb = e
+				else if (e < tb) tb = e
+			}
+		}
+	}
+	return(tb)
+}
+
+/*
+	dyi_simulate(): nsim processes of the groups of interaction from time t0 to t1, everybody alone at t0, from the last rate and the last choice fit of nwdynami.
+	An actor alone joins a group at its rate, an actor in a group leaves it at its rate; a joining actor chooses among the other existing groups.
+	The rates change when a window of the past interactions expires (the waiting time is then drawn again). Returns the events (rep, time, actor, kind 1 join / -1 leave,
+	group, size of the group after the event) in EVL and the interaction spells of every pair (rep, a, b, start, end) in PRS.
+*/
+void dyi_simulate(real scalar nsim, real scalar t0, real scalar t1, real matrix EVL, real matrix PRS)
+{
+	external transmorphic scalar __nwi_last
+	string matrix EFFr, EFFc
+	real matrix ATTr, ATTc, NETSr, NETSc, G, PAST, PWr, PWc, HP, SP, PRSrep
+	real rowvector WINr, WINc, Br, Bc, lam, sr, cands, lpc, pr, trr
+	real scalar n, rep, t, tot, wait, tb, i, j, k, g, ing, own, b0, P, w, u, acc, a, b, ne, nr, np, newg
+	real colvector members
+
+	external real matrix __nwi_ready
+	if (rows(__nwi_ready) == 0) {
+		errprintf("{p 0 0 2}nwdynamisim needs a fitted rate model and a fitted choice model of nwdynami (the last of each is used).{p_end}\n")
+		exit(301)
+	}
+	if (!asarray_contains(__nwi_last, "rate_B") | !asarray_contains(__nwi_last, "choice_B")) {
+		errprintf("{p 0 0 2}nwdynamisim needs a fitted rate model and a fitted choice model of nwdynami (the last of each is used).{p_end}\n")
+		exit(301)
+	}
+	EFFr = asarray(__nwi_last, "rate_EFF"); EFFc = asarray(__nwi_last, "choice_EFF")
+	ATTr = asarray(__nwi_last, "rate_ATT"); ATTc = asarray(__nwi_last, "choice_ATT")
+	NETSr = asarray(__nwi_last, "rate_NETS"); NETSc = asarray(__nwi_last, "choice_NETS")
+	WINr = asarray(__nwi_last, "rate_WIN"); WINc = asarray(__nwi_last, "choice_WIN")
+	Br = asarray(__nwi_last, "rate_B"); Bc = asarray(__nwi_last, "choice_B")
+	n = asarray(__nwi_last, "rate_n")
+	if (n != asarray(__nwi_last, "choice_n")) {
+		errprintf("{p 0 0 2}the last rate fit and the last choice fit are not on the same actors.{p_end}\n")
+		exit(198)
+	}
+	P = rows(EFFr)
+	b0 = (cols(Br) > P ? Br[P + 1] : 0)
+	trr = asarray(__nwi_last, "rate_t")
+	if (missing(t0)) t0 = trr[1]
+	if (missing(t1)) t1 = trr[2]
+	EVL = J(0, 7, .)
+	PRS = J(0, 5, .)
+	for (rep = 1; rep <= nsim; rep++) {
+		G = I(n)
+		PAST = J(n, n, 0)
+		HP = J(0, 4, .)
+		SP = J(n, n, .)          // start of the current interaction of a pair (missing = none)
+		t = t0
+		ne = 0
+		while (1) {
+			PWr = (cols(WINr) > 0 ? dyi_pastw(HP, t, WINr, n) : J(n, 0, 0))
+			PWc = (cols(WINc) > 0 ? dyi_pastw(HP, t, WINc, n) : J(n, 0, 0))
+			lam = J(1, n, 0)
+			for (i = 1; i <= n; i++) lam[i] = exp(b0 + dyi_ratestat_i(i, G, ATTr, NETSr, PAST, PWr, EFFr, n) * Br[1..P]')
+			tot = sum(lam)
+			wait = -ln(runiform(1, 1)) / tot
+			tb = dyi_nextexpiry(HP, t, (WINr, WINc))
+			if (!missing(tb) & t + wait >= tb & tb < t1) {
+				t = tb
+				continue
+			}
+			t = t + wait
+			if (t >= t1) break
+			u = runiform(1, 1) * tot
+			acc = 0
+			a = n
+			for (i = 1; i <= n; i++) {
+				acc = acc + lam[i]
+				if (u < acc) {
+					a = i
+					break
+				}
+			}
+			g = selectindex(G[a, .] :== 1)[1]
+			members = selectindex(G[., g] :== 1)
+			if (rows(members) <= 1) {
+				// a joins another group
+				cands = J(1, 0, .)
+				for (j = 1; j <= n; j++) if (j != g & sum(G[., j]) > 0) cands = cands, j
+				if (cols(cands) == 0) continue
+				lpc = J(1, cols(cands), 0)
+				for (j = 1; j <= cols(cands); j++) lpc[j] = dyi_choicestat(a, cands[j], G, ATTc, NETSc, PAST, PWc, EFFc, n) * Bc[1..rows(EFFc)]'
+				pr = exp(lpc :- max(lpc))
+				pr = pr :/ sum(pr)
+				u = runiform(1, 1)
+				acc = 0
+				j = cols(cands)
+				for (k = 1; k <= cols(cands); k++) {
+					acc = acc + pr[k]
+					if (u < acc) {
+						j = k
+						break
+					}
+				}
+				j = cands[j]
+				members = selectindex(G[., j] :== 1)
+				for (k = 1; k <= rows(members); k++) {
+					b = members[k]
+					SP[min((a, b)), max((a, b))] = t
+					HP = HP \ (t, a, b, 1)
+					PAST[a, b] = PAST[a, b] + 1
+					PAST[b, a] = PAST[b, a] + 1
+				}
+				G[a, .] = J(1, n, 0)
+				G[a, j] = 1
+				ne++
+				EVL = EVL \ (rep, t, a, 1, j, rows(members) + 1, .)
+			}
+			else {
+				// a leaves its group
+				for (k = 1; k <= rows(members); k++) {
+					b = members[k]
+					if (b == a) continue
+					i = min((a, b)); j = max((a, b))
+					if (!missing(SP[i, j])) {
+						if (t > SP[i, j]) PRS = PRS \ (rep, i, j, SP[i, j], t)
+						SP[i, j] = .
+					}
+				}
+				G[a, .] = J(1, n, 0)
+				newg = selectindex(colsum(G) :== 0)[1]
+				G[a, newg] = 1
+				ne++
+				EVL = EVL \ (rep, t, a, -1, g, rows(members) - 1, .)
+			}
+		}
+		// close the open interactions at the end
+		for (i = 1; i < n; i++) for (j = i + 1; j <= n; j++) if (!missing(SP[i, j])) if (t1 > SP[i, j]) PRS = PRS \ (rep, i, j, SP[i, j], t1)
+	}
+	EVL = EVL[., 1..6]
+}
+
 /*
   EV: one row per event in processing order: type (1 dependent, 2 exogenous, 3 past interaction), time, a, b, increment.
   OPP: one row per joining event (dependent type, increment > 0, in order) with 1 for the candidate groups.

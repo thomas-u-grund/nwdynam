@@ -188,6 +188,9 @@ program define nwdynami, eclass
 		matrix coleq `V' = ""
 		matrix coleq `B' = ""
 	}
+	if !`fail' {
+		mata: dyi_store_last("`submodel'", `EFF', `ATT', `NETS', `WIN', `n', st_matrix("`B'"), (min(`REC'[., 3]), max(`REC'[., 4])))
+	}
 	capture frame drop `tab'
 	capture mata: mata drop `EFF' `REC' `ATT' `NETS' `EV' `OPP' `RR' `WIN' `lab' __nwi_attnv __nwi_netnv
 	if `fail' exit `fail'
