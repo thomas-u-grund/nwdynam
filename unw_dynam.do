@@ -1215,9 +1215,10 @@ string rowvector dynam_xt_labels(string matrix T, string scalar depname) {
 	An event network starts empty; its actors are matched to the actors of the fitted network by label. A static network needs the same
 	number of actors in the same order.
 */
-real colvector dynam_xlayer(string scalar istemporal, string scalar directed, string scalar name, string rowvector mainnames, real matrix evin, string rowvector nm, real matrix Min) {
+real colvector dynam_xlayer(string scalar istemporal, string scalar directed, string scalar name, string rowvector mainnames, real matrix evin, string rowvector nm, real matrix Min, | real scalar repl) {
 	real colvector ord, ids, pos
-	real scalar k, n
+	real scalar k, n, key, cur
+	transmorphic D
 	real matrix ev, M
 	transmorphic A
 	// Mata passes arguments by reference: the caller hands over the network's own event list or matrix, which must not be
@@ -1244,6 +1245,16 @@ real colvector dynam_xlayer(string scalar istemporal, string scalar directed, st
 			}
 			ev[k, 1] = asarray(A, nm[ev[k, 1]])
 			ev[k, 2] = asarray(A, nm[ev[k, 2]])
+		}
+		if (repl == 1) {
+			// the values are new values of the dyad, not increments: turn them into increments (the value minus the current one)
+			D = asarray_create("real", 1)
+			for (k = 1; k <= rows(ev); k++) {
+				key = (directed == "true" ? (ev[k, 1] - 1) * n + ev[k, 2] : (min(ev[k, 1..2]) - 1) * n + max(ev[k, 1..2]))
+				cur = (asarray_contains(D, key) ? asarray(D, key) : 0)
+				asarray(D, key, ev[k, 4])
+				ev[k, 4] = ev[k, 4] - cur
+			}
 		}
 		return((0 \ (directed != "true") \ rows(ev) \ vec(ev')))
 	}

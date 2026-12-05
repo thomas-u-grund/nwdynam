@@ -127,6 +127,7 @@
 {syntab:Cross-network effects}
 {synopt:{opt tie(netname)}}choice and choice_coordination sub-models - presence in another network, an ordinary one or one that changes over time; see {bf:Description} below{p_end}
 {synopt:{opt netterms(terms)}}choice and choice_coordination sub-models - effects on other networks (tie, closure effects, mixed closures with two networks) and {opt tertiusdiff}, each with its own {opt window()}, {opt weighted} and {opt ignorerep}; see {bf:Effects on other networks} below{p_end}
+{synopt:{opt replacenets(netlist)}}event networks of {opt netterms()} whose event values are new values of the dyad (a dyadic covariate that changes over time) instead of increments{p_end}
 {synopt:{opt ignorerep(effects)}}choice and choice_coordination sub-models - the named effects are set to 0 for the pairs that already have a tie in the dependent network{p_end}
 
 {syntab:Time-varying covariates}
@@ -570,6 +571,11 @@ terms, and are named after them ({cmd:trans_friends}, {cmd:tie_adv_wgt}, {cmd:mi
 {p2col:{bf:tertiusdiff}({it:var} [{it:net}])}the absolute difference between the covariate of the sender and the mean covariate of the in-neighbours of the candidate in {it:net}
 (default: the fitted network); a candidate without in-neighbour gets the mean of the statistics of the others{p_end}
 {p2colreset}{...}
+
+{pstd}
+A network declared with {opt eventtime()} and a value changes the dyad by its value: the value of the tie is the sum of the values of its events up to that time. For a
+dyadic covariate that changes over time and whose events give the new value of the dyad ({it:i}->{it:j} is now 3, later 5), name the network in {opt replacenets()}: each
+value then replaces the earlier one, and {cmd:tie(}{it:net}{cmd:, weighted)} reads the current value.
 
 {pstd}
 Options after a comma: {opt window(#)} counts only the events of the last # time units (as {opt inertiawindow()}); {opt weighted}

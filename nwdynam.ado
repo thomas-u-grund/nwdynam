@@ -43,9 +43,13 @@ program nwdynam, eclass
 			exit
 		}
 	}
-	syntax [anything(name=netname)] [, SUBMODEL(string) INERTIA RECIP INDEG OUTDEG TRANS CYCLE COMMONSENDER COMMONRECEIVER FOUR NODETRANS SAME(varname numeric) DIFF(varname numeric) SIM(varname numeric) EGO(varname numeric) ALTER(varname numeric) TERTIUS(varname numeric) EGOALTERINT(varlist min=2 max=2) INERTIAWINDOW(string) RECIPWINDOW(string) INDEGWINDOW(string) OUTDEGWINDOW(string) TERTIUSWINDOW(string) WEIGHTEDINERTIA WEIGHTEDRECIP WEIGHTEDINDEG WEIGHTEDOUTDEG OPPORTUNITIES(string) TIE(string) CHange(string) INCREMENT PResent(varname numeric) COMPchange(string) OPPFRAME(string) NETTERMS(string asis) CONTROLS(string) TOTALDEG INERTIADECAY(string) RECIPDECAY(string) INDEGDECAY(string) OUTDEGDECAY(string) RECENCY(string) IGNOREREP(string) INTERCEPT SEED(string) SEQUENTIAL *]
+	syntax [anything(name=netname)] [, SUBMODEL(string) INERTIA RECIP INDEG OUTDEG TRANS CYCLE COMMONSENDER COMMONRECEIVER FOUR NODETRANS SAME(varname numeric) DIFF(varname numeric) SIM(varname numeric) EGO(varname numeric) ALTER(varname numeric) TERTIUS(varname numeric) EGOALTERINT(varlist min=2 max=2) INERTIAWINDOW(string) RECIPWINDOW(string) INDEGWINDOW(string) OUTDEGWINDOW(string) TERTIUSWINDOW(string) WEIGHTEDINERTIA WEIGHTEDRECIP WEIGHTEDINDEG WEIGHTEDOUTDEG OPPORTUNITIES(string) TIE(string) CHange(string) INCREMENT PResent(varname numeric) COMPchange(string) OPPFRAME(string) NETTERMS(string asis) CONTROLS(string) TOTALDEG INERTIADECAY(string) RECIPDECAY(string) INDEGDECAY(string) OUTDEGDECAY(string) RECENCY(string) IGNOREREP(string) INTERCEPT SEED(string) SEQUENTIAL REPLACENETS(string) *]
 	// display options of the coefficient table (ci, level(), noci, nopvalues, cformat(), ...); any other option is
 	// refused here with Stata's usual message
+	if `"`replacenets'"' != "" & `"`netterms'"' == "" {
+		di as error "{p 0 0 2}replacenets() needs netterms().{p_end}"
+		error 198
+	}
 	local __tabopts `"`options'"'
 	_nwdynam_tabopts __chk check, `__tabopts'
 	// window options: a positive number when given (internally -1 = not given)
@@ -970,6 +974,12 @@ program nwdynam, eclass
 
 	if `__nwdynam_nxt' > 0 {
 		mata: st_local("__nwdynam_xnets", invtokens(dynam_xt_nets(`__nwdynam_xt', "`netname'")))
+		foreach __nwdynam_rn of local replacenets {
+			if !`: list __nwdynam_rn in __nwdynam_xnets' {
+				di as error "{p 0 0 2}replacenets(): {bf:`__nwdynam_rn'} is not a network of netterms().{p_end}"
+				error 198
+			}
+		}
 		mata: `__nwdynam_XL' = asarray_create("string", 1)
 		foreach __nwdynam_xn of local __nwdynam_xnets {
 			_nwsyntax `__nwdynam_xn', other(__nwdynam_xnet_) max(1)
@@ -978,7 +988,7 @@ program nwdynam, eclass
 				error 198
 			}
 			if "`__nwdynam_xnet_istemporal'" == "true" {
-				mata: asarray(`__nwdynam_XL', "`__nwdynam_xn'", dynam_xlayer("true", "`__nwdynam_xnet_directed'", "`__nwdynam_xn'", `netobj'->get_nodenames(), *(`__nwdynam_xnet_netobj'->get_eventlist()), `__nwdynam_xnet_netobj'->get_nodenames(), J(0, 0, 0)))
+				mata: asarray(`__nwdynam_XL', "`__nwdynam_xn'", dynam_xlayer("true", "`__nwdynam_xnet_directed'", "`__nwdynam_xn'", `netobj'->get_nodenames(), *(`__nwdynam_xnet_netobj'->get_eventlist()), `__nwdynam_xnet_netobj'->get_nodenames(), J(0, 0, 0), `: list __nwdynam_xn in replacenets'))
 			}
 			else {
 				mata: asarray(`__nwdynam_XL', "`__nwdynam_xn'", dynam_xlayer("false", "`__nwdynam_xnet_directed'", "`__nwdynam_xn'", `netobj'->get_nodenames(), J(0, 0, 0), J(1, 0, ""), *(`__nwdynam_xnet_netobj'->get_matrix())))
