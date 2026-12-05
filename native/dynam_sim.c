@@ -1811,12 +1811,93 @@ static int series_call(char *tok) {
 	return rc;
 }
 
+/* ------------------------------------------------------------------
+   Simulation (code 50): the receivers of the events of the choice sub-model given the senders, the times and the covariates of the fit.
+   Every event draws its receiver with the probabilities of the choice model at the parameters theta, in the state that the receivers
+   drawn so far have produced (events with the same time see the state before their group, as in the likelihood). Writes nsim x N
+   receivers (replication by replication, in the time order of the events) and the nsim log probabilities of the drawn sequences
+   behind the blob.
+   ------------------------------------------------------------------ */
+static uint64_t g_rng;
+static double rng_u(void) {
+	uint64_t z = (g_rng += 0x9E3779B97F4A7C15ULL);
+	z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
+	z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
+	z = z ^ (z >> 31);
+	return ((double)(z >> 11) + 0.5) / 9007199254740992.0;
+}
+
+static int sim_choice(Spec *sp, const double *theta, nwint nsim, uint64_t seed, nwint L) {
+	nwint n = sp->n, N = sp->N, i, j, gs, kk, rep;
+	int P = sp->P, k, rc = 0;
+	double *X = NULL, *lp = NULL, *Pr = NULL, *tmp = NULL, *ev = (double *)sp->ev;
+	if (sp->model != M_CHOICE) { SF_error("dynam_sim: simulation is available for the choice sub-model\n"); return 198; }
+	X = (double *)malloc((size_t)P * (size_t)n * sizeof(double));
+	lp = (double *)malloc((size_t)n * sizeof(double));
+	Pr = (double *)malloc((size_t)n * sizeof(double));
+	tmp = (double *)malloc((size_t)n * sizeof(double));
+	if (!X || !lp || !Pr || !tmp) { free(X); free(lp); free(Pr); free(tmp); return 909; }
+	g_rng = seed * 0x2545F4914F6CDD1DULL + 0x1234567ULL;
+	for (rep = 0; rep < nsim && rc == 0; rep++) {
+		State st;
+		double lsum = 0.0;
+		int fresh = 1;
+		if ((rc = state_init(sp, &st)) != 0) { state_free(&st); break; }
+		gs = 0;
+		for (i = 0; i < N; i++) {
+			nwint s = (nwint)ev[5 * i] - 1, r = 0;
+			double mx, sumP, u, acc;
+			if (fresh) {
+				st.tnow = ev[5 * i + 2];
+				expire(sp, &st, gs, ev[5 * i + 2]);
+				apply_changes(sp, &st, ev[5 * i + 2]);
+				if (sp->nxt > 0) {
+					xadvance(sp, &st, gs, ev[5 * i + 2]);
+					if (st.err) { SF_error("dynam_sim: tertiusdiff(): a candidate has no in-neighbour left in the network, where goldfish stops with an error\n"); rc = 198; break; }
+				}
+			}
+			if (st.pres) apply_pres(sp, &st, ev[5 * i + 2]);
+			choice_stats(sp, &st, s, X, tmp);
+			for (j = 0; j < n; j++) lp[j] = 0.0;
+			for (k = 0; k < P; k++) {
+				const double *x = X + (size_t)k * (size_t)n;
+				for (j = 0; j < n; j++) lp[j] += theta[k] * x[j];
+			}
+			lp[s] = -1e300;
+			if (sp->n1 > 0) for (j = 0; j < sp->n1; j++) lp[j] = -1e300;
+			if (sp->opp) for (j = 0; j < n; j++) if (sp->opp[i * n + j] == 0.0) lp[j] = -1e300;
+			if (st.pres) for (j = 0; j < n; j++) if (!st.pres[j]) lp[j] = -1e300;
+			mx = -1e300;
+			for (j = 0; j < n; j++) if (lp[j] > mx) mx = lp[j];
+			if (mx < -1e299) { SF_error("dynam_sim: an event has no candidate receiver\n"); rc = 198; break; }
+			sumP = 0.0;
+			for (j = 0; j < n; j++) { Pr[j] = (lp[j] > -1e299) ? exp(lp[j] - mx) : 0.0; sumP += Pr[j]; }
+			u = rng_u() * sumP; acc = 0.0; r = -1;
+			for (j = 0; j < n; j++) { if (Pr[j] > 0.0) { acc += Pr[j]; r = j; if (u < acc) break; } }
+			lsum += lp[r] - (mx + log(sumP));
+			ev[5 * i + 1] = (double)(r + 1);
+			SF_vstore(1, (ST_int)(L + 1 + rep * N + i), (ST_double)(r + 1));
+			if (ev[5 * i + 4] != 0.0) {
+				for (kk = gs; kk <= i; kk++) apply_event(sp, &st, kk);
+				gs = i + 1;
+				fresh = 1;
+			}
+			else fresh = 0;
+		}
+		SF_vstore(1, (ST_int)(L + 1 + nsim * N + rep), (ST_double)lsum);
+		state_free(&st);
+	}
+	free(X); free(lp); free(Pr); free(tmp);
+	return rc;
+}
+
 STDLL stata_call(int argc, char *argv[]) {
 	char *argbuf, *tok;
 	int code, todo, Pt, k, rc = 0, overflow = 0, postflags = 0;
 	PredOut po;
 	nwint L, nrecmax = 0;
 	double *theta = NULL, *g = NULL, *H = NULL, ll = 0.0;
+	uint64_t simseed = 0;
 	Spec sp;
 
 	if (argc < 1) { SF_error("dynam_sim: missing argument string\n"); return 198; }
@@ -1836,7 +1917,7 @@ STDLL stata_call(int argc, char *argv[]) {
 		free(argbuf);
 		return rc40;
 	}
-	if (code != 20 && code != 30) {
+	if (code != 20 && code != 30 && code != 50) {
 		free(argbuf);
 		SF_error("dynam_sim: unknown algorithm code (plugin and package versions do not match)\n");
 		return 198;
@@ -1851,12 +1932,18 @@ STDLL stata_call(int argc, char *argv[]) {
 	if (!theta || !g || !H) { free(argbuf); free(theta); free(g); free(H); return 909; }
 	for (k = 0; k < Pt; k++) theta[k] = atof(strtok(NULL, " \t"));
 	if (code == 30 && (postflags & 1)) { char *tc = strtok(NULL, " \t"); nrecmax = tc ? (nwint)atof(tc) : 0; }
+	if (code == 50) { char *tc = strtok(NULL, " \t"); simseed = tc ? (uint64_t)atof(tc) : 0; }
 	free(argbuf);
 
 	rc = spec_read(&sp, L);
 	if (rc == 0) {
 		int expectP = sp.P + (sp.model == M_RATEINT ? 1 : 0);
 		if (expectP != Pt) { SF_error("dynam_sim: parameter count does not match the model\n"); rc = 198; }
+	}
+	if (rc == 0 && code == 50) {
+		rc = sim_choice(&sp, theta, (nwint)todo, simseed, L);
+		free(sp.blob); free(theta); free(g); free(H);
+		return rc;
 	}
 	if (rc == 0 && code == 30) {
 		memset(&po, 0, sizeof(po));

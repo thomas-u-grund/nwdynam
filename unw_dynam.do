@@ -21,6 +21,9 @@
 
 capture mata: mata drop DynamState()
 capture mata: mata drop dynam_sample_opp()
+capture mata: mata drop dynam_sim_run()
+capture mata: mata drop dynam_sim_events()
+capture mata: mata drop dynam_sim_stats()
 capture mata: mata drop dynam_node_rows()
 capture mata: mata drop dynam_change_rows()
 capture mata: mata drop dynam_comp_rows()
@@ -1307,6 +1310,82 @@ real matrix dynam_sample_opp(real matrix events, real scalar n, real scalar k) {
 		}
 	}
 	return(O)
+}
+
+/*
+	Simulation of the choice sub-model after a fit (estat simulate, estat gof). The frame of the fit holds the blob; the plugin (code 50)
+	draws the receivers of all events given the senders, the times and the covariates at the estimates e(b).
+	dynam_sim_events(): the events of the fit as (sender, receiver, time, value) in time order. dynam_sim_run(nsim, seed, ll): the
+	nsim x N matrix of the simulated receivers (actor numbers) and, in ll, the log probability of every simulated sequence.
+*/
+real matrix dynam_sim_events() {
+	string scalar orig
+	real scalar N
+	real colvector b
+	real matrix ev
+
+	orig = st_framecurrent()
+	st_framecurrent("__nwdynam_fit")
+	N = st_data(4, 1)
+	b = st_data((42::(41 + 5 * N)), 1)
+	ev = rowshape(b, N)
+	st_framecurrent(orig)
+	return(ev[., 1..4])
+}
+
+real matrix dynam_sim_run(real scalar nsim, real scalar seed, real colvector ll) {
+	string scalar orig, argstr
+	real scalar L, N, Pt, k
+	real rowvector theta
+	real colvector res
+	real matrix R
+
+	orig = st_framecurrent()
+	st_framecurrent("__nwdynam_fit")
+	theta = st_matrix("e(b)")
+	Pt = cols(theta)
+	L = strtoreal(st_global("_dta[bloblen]"))
+	N = st_data(4, 1)
+	if (L + N * nsim + nsim > st_nobs()) st_addobs(L + N * nsim + nsim - st_nobs())
+	argstr = "50 " + strofreal(L, "%18.0f") + " " + strofreal(nsim, "%18.0f") + " " + strofreal(Pt)
+	for (k = 1; k <= Pt; k++) argstr = argstr + " " + strofreal(theta[k], "%25.17g")
+	argstr = argstr + " " + strofreal(seed, "%18.0f")
+	dynam_post_plugin(argstr)
+	res = st_data(((L + 1)::(L + N * nsim + nsim)), 1)
+	R = rowshape(res[1::(N * nsim)], nsim)
+	ll = res[(N * nsim + 1)::(N * nsim + nsim)]
+	st_framecurrent(orig)
+	return(R)
+}
+
+/*
+	Statistics of one event sequence (sender, receiver in time order, with the time): the share of events whose reverse dyad has occurred earlier
+	(reciprocity), the share that repeat an earlier dyad (repetition), the share that close a transitive path (a->c, c->b earlier) and a cyclic
+	path (b->c, c->a earlier), and the standard deviation of the number of events received per actor (concentration of the in-degree). Events
+	with the same time do not see each other.
+*/
+real rowvector dynam_sim_stats(real colvector snd, real colvector rcv, real colvector tm, real scalar n) {
+	real matrix A
+	real scalar i, g0, j, rec, rep, trn, cyc
+	real colvector indeg
+	real matrix pend
+
+	A = J(n, n, 0)
+	indeg = J(n, 1, 0)
+	rec = 0; rep = 0; trn = 0; cyc = 0
+	g0 = 1
+	for (i = 1; i <= rows(snd); i++) {
+		if (i > 1) if (tm[i] != tm[i - 1]) {
+			for (j = g0; j < i; j++) A[snd[j], rcv[j]] = 1
+			g0 = i
+		}
+		rec = rec + A[rcv[i], snd[i]]
+		rep = rep + A[snd[i], rcv[i]]
+		trn = trn + (A[snd[i], .] * A[., rcv[i]] > 0)
+		cyc = cyc + (A[rcv[i], .] * A[., snd[i]] > 0)
+		indeg[rcv[i]] = indeg[rcv[i]] + 1
+	}
+	return((rec, rep, trn, cyc) :/ rows(snd), sqrt(variance(indeg)))
 }
 
 // number of extra terms (0 when no block is set)

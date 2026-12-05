@@ -29,6 +29,8 @@ estimation results on screen are not those of the fit in memory (for example aft
 {p2col :{cmd:estat changepoints}}change points in the log likelihood of the event sequence{p_end}
 {p2col :{cmd:estat choiceplot}}rank of the realised receiver by the fitted probability (choice sub-models){p_end}
 {p2col :{cmd:estat rateplot}}observed and expected events per actor and per period (rate sub-model){p_end}
+{p2col :{cmd:estat simulate}}draw the receivers of all events from the fitted choice model{p_end}
+{p2col :{cmd:estat gof}}observed event sequence against simulated ones (choice sub-model){p_end}
 {p2colreset}{...}
 
 
@@ -47,6 +49,10 @@ estimation results on screen are not those of the fit in memory (for example aft
 {p 8 16 2}{cmd:estat choiceplot} [{cmd:,} {opt top:k(numlist)} {opt maxran:k(#)} {opt fra:me(name)} {opt replace} {opt nopl:ot} {opt na:me(name)} {opt sav:ing(filename)} {opt exp:ort(filename [, options])} {opt maxr:ows(#)} {it:twoway_options}]{p_end}
 
 {p 8 16 2}{cmd:estat rateplot} [{cmd:,} {opt ov:er(actor|time)} {opt per:iods(#)} {opt topa:ctors(#)} {opt lab:el(#)} {opt fra:me(name)} {opt replace} {opt nopl:ot} {opt na:me(name)} {opt sav:ing(filename)} {opt exp:ort(filename [, options])} {opt maxr:ows(#)} {it:twoway_options}]{p_end}
+
+{p 8 16 2}{cmd:estat simulate} {cmd:,} {opt ns:im(#)} {opt fra:me(name)} [{opt seed(#)} {opt replace}]{p_end}
+
+{p 8 16 2}{cmd:estat gof} [{cmd:,} {opt ns:im(#)} {opt seed(#)}]{p_end}
 
 
 {title:Options}
@@ -120,6 +126,20 @@ Both commands need the sub-model they are made for (error 198 otherwise) and the
 {bf:Credit.} The change point methods are a port of the R package {it:changepoint} (Rebecca Killick, Kaylea Haynes, Idris Eckley, Paul Fearnhead, Jamie Lee; GPL), which goldfish's
 {cmd:examineChangepoints} calls; {bf:estat ic} and the other tools follow goldfish (Hollway, Stadtfeld, Hoffman, Uzaheta and contributors; GPL >= 3).
 
+
+{pstd}
+{cmd:estat simulate} draws, for every event of the fit, a receiver from the probabilities of the fitted choice model at {cmd:e(b)}. The
+senders, the times and the covariates are those of the fit; the receivers drawn so far change the history that the later events see (events
+with the same time see the state before their group, as in the likelihood). {opt nsim(#)} replications are stored in {opt frame(name)}: one row per
+replication and event with {bf:rep}, {bf:event}, {bf:sender}, {bf:receiver}, {bf:time} and {bf:ll_rep}, the log probability of the simulated
+sequence. When the fit used {opt opportunities()} or {opt controls()}, the candidates are those of the fit. {opt seed(#)} makes the draw reproducible.
+
+{pstd}
+{cmd:estat gof} simulates {opt nsim(#)} sequences (default 200) and compares five statistics of the observed sequence with their simulated distribution:
+the share of events whose reverse dyad occurred earlier (reciprocity), whose own dyad occurred earlier (repetition), that close a transitive or a cyclic
+two-path of earlier events, and the standard deviation of the number of events received per actor. For each statistic it reports the observed value, the simulated mean
+and standard deviation and the two one-sided proportions of simulated values at least and at most the observed one (counting the observed sequence). A small
+value means that the fitted model does not reproduce that feature; the check is conditional on the senders and times. It is stored in {cmd:r(gof)}.
 
 {title:Examples}
 

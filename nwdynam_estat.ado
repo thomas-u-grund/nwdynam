@@ -49,6 +49,14 @@ program define nwdynam_estat, rclass
 		nwdynam_estat_rateplot `rest'
 		return add
 	}
+	else if "`subcmd'" == "simulate" {
+		nwdynam_estat_simulate `rest'
+		return add
+	}
+	else if "`subcmd'" == "gof" {
+		nwdynam_estat_gof `rest'
+		return add
+	}
 	else {
 		// estat vce, estat summarize ... : Stata's defaults; anything else is refused with r(321)
 		estat_default `0'
@@ -774,4 +782,105 @@ program define nwdynam_estat_rateplot, rclass
 	}
 	capture frame drop `act'
 	capture frame drop `per'
+end
+
+
+* ---------------------------------------------------------------------------------------------------------------------
+* estat simulate: the receivers of all events drawn from the fitted choice model given the senders and times (and the covariates) of the fit
+capture program drop nwdynam_estat_simulate
+program define nwdynam_estat_simulate, rclass
+	syntax , NSim(integer) [SEED(integer -1) FRAme(name) REPLACE]
+	_nwdynam_estat_check
+	if "`e(submodel)'" != "choice" {
+		di as err "{p 0 0 2}estat simulate needs the sub-model {bf:choice} (the last fit is {bf:`e(submodel)'}).{p_end}"
+		exit 198
+	}
+	if `nsim' < 1 | `nsim' > 100000 {
+		di as err "nsim() must be between 1 and 100000"
+		exit 198
+	}
+	if "`frame'" == "" {
+		di as err "{p 0 0 2}give frame(name) for the simulated events (one row per replication and event).{p_end}"
+		exit 198
+	}
+	_nwdynam_estat_frame `frame' `replace'
+	if `seed' >= 0 set seed `seed'
+	local __sseed = floor(runiform() * 2147483647)
+	tempname tab
+	frame create `tab'
+	local fr = c(frame)
+	capture noisily {
+		mata: __nwdynam_ev = dynam_sim_events()
+		mata: __nwdynam_ll = J(0, 1, .); __nwdynam_R = dynam_sim_run(`nsim', `__sseed', __nwdynam_ll)
+		frame `tab' {
+			mata: st_addobs(`nsim' * rows(__nwdynam_ev))
+			mata: st_addvar("long", ("rep", "event", "sender", "receiver")); st_addvar("double", ("time", "ll_rep"))
+			mata: __nwdynam_N = rows(__nwdynam_ev); __nwdynam_ix = (1::(`nsim' * __nwdynam_N))
+			mata: st_store(., "rep", ceil(__nwdynam_ix :/ __nwdynam_N))
+			mata: st_store(., "event", mod(__nwdynam_ix :- 1, __nwdynam_N) :+ 1)
+			mata: st_store(., "sender", J(`nsim', 1, 1) # __nwdynam_ev[., 1])
+			mata: st_store(., "time", J(`nsim', 1, 1) # __nwdynam_ev[., 3])
+			mata: st_store(., "receiver", vec(__nwdynam_R'))
+			mata: st_store(., "ll_rep", ceil(__nwdynam_ix :/ __nwdynam_N) :* 0 :+ __nwdynam_ll[ceil(__nwdynam_ix :/ __nwdynam_N)])
+		}
+	}
+	local rc = _rc
+	capture mata: mata drop __nwdynam_ev __nwdynam_R __nwdynam_ll __nwdynam_N __nwdynam_ix
+	capture frame change `fr'
+	if `rc' {
+		capture frame drop `tab'
+		exit `rc'
+	}
+	frame copy `tab' `frame'
+	capture frame drop `tab'
+	di as txt "Simulated " as res `nsim' as txt " replications of the receivers of the events of the fit; frame " as res "`frame'" as txt ": rep, event, sender, receiver, time, ll_rep."
+	return scalar nsim = `nsim'
+	return local frame "`frame'"
+end
+
+* ---------------------------------------------------------------------------------------------------------------------
+* estat gof: the observed event sequence against simulated ones, on a few statistics of the sequence
+capture program drop nwdynam_estat_gof
+program define nwdynam_estat_gof, rclass
+	syntax [, NSim(integer 200) SEED(integer -1)]
+	_nwdynam_estat_check
+	if "`e(submodel)'" != "choice" {
+		di as err "{p 0 0 2}estat gof needs the sub-model {bf:choice} (the last fit is {bf:`e(submodel)'}).{p_end}"
+		exit 198
+	}
+	if `nsim' < 20 | `nsim' > 100000 {
+		di as err "nsim() must be between 20 and 100000"
+		exit 198
+	}
+	if `seed' >= 0 set seed `seed'
+	local __sseed = floor(runiform() * 2147483647)
+	tempname G
+	capture noisily {
+		mata: __nwdynam_ev = dynam_sim_events()
+		mata: __nwdynam_ll = J(0, 1, .); __nwdynam_R = dynam_sim_run(`nsim', `__sseed', __nwdynam_ll)
+		mata: __nwdynam_n = max((max(__nwdynam_ev[., 1]), max(__nwdynam_ev[., 2]), max(__nwdynam_R)))
+		mata: __nwdynam_obs = dynam_sim_stats(__nwdynam_ev[., 1], __nwdynam_ev[., 2], __nwdynam_ev[., 3], __nwdynam_n)
+		mata: __nwdynam_sim = J(`nsim', 5, .); for (__nwdynam_i = 1; __nwdynam_i <= `nsim'; __nwdynam_i++) __nwdynam_sim[__nwdynam_i, .] = dynam_sim_stats(__nwdynam_ev[., 1], __nwdynam_R[__nwdynam_i, .]', __nwdynam_ev[., 3], __nwdynam_n)
+		mata: __nwdynam_G = (__nwdynam_obs' , mean(__nwdynam_sim)', sqrt(diagonal(variance(__nwdynam_sim))), (colsum(__nwdynam_sim :>= __nwdynam_obs) :+ 1)' :/ (`nsim' + 1), (colsum(__nwdynam_sim :<= __nwdynam_obs) :+ 1)' :/ (`nsim' + 1))
+		mata: st_matrix("`G'", __nwdynam_G)
+	}
+	local rc = _rc
+	capture mata: mata drop __nwdynam_ev __nwdynam_R __nwdynam_ll __nwdynam_n __nwdynam_obs __nwdynam_sim __nwdynam_G __nwdynam_i
+	if `rc' exit `rc'
+	matrix colnames `G' = observed simmean simsd p_upper p_lower
+	matrix rownames `G' = reciprocity repetition transitive cyclic indegree_sd
+	di
+	di as txt "Goodness of fit of the choice model: the observed sequence against " as res `nsim' as txt " simulated ones (receivers given senders and times)"
+	di as txt "{hline 13}{c TT}{hline 60}"
+	di as txt %12s "statistic" " {c |}" %12s "observed" %12s "simulated" %12s "sd" %12s "P(sim>=obs)" %12s "P(sim<=obs)"
+	di as txt "{hline 13}{c +}{hline 60}"
+	local names reciprocity repetition transitive cyclic indegree_sd
+	forvalues k = 1/5 {
+		local nm : word `k' of `names'
+		di as txt %12s "`nm'" " {c |}" as res %12.4f `G'[`k', 1] %12.4f `G'[`k', 2] %12.4f `G'[`k', 3] %12.4f `G'[`k', 4] %12.4f `G'[`k', 5]
+	}
+	di as txt "{hline 13}{c BT}{hline 60}"
+	di as txt "{p 0 0 2}reciprocity, repetition, transitive, cyclic: the share of events whose reverse dyad, own dyad, a transitive or a cyclic two-path occurred earlier; indegree_sd: the standard deviation of the number of events received per actor. A small P value in one tail means the model does not reproduce the statistic.{p_end}"
+	return matrix gof = `G'
+	return scalar nsim = `nsim'
 end
