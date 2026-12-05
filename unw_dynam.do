@@ -1770,3 +1770,551 @@ real scalar dynam_post_series(string scalar tabframe, real scalar kind, real sca
 }
 
 end
+
+mata:
+mata set matastrict off
+
+/* ==========================================================================================================================
+   DyNAM-i (goldfish: model "DyNAMi"; Hoffman, Block, Snijders and Stadtfeld 2020). Face-to-face interactions as joining and leaving of groups.
+   dyi_run(): walks through the events in their order, keeps the actor x group state and the past-interaction network, and builds the rows of the
+   two likelihoods from the statistics of the effects at the state before each event.
+     rate    : one row per actor and interval between two events (y = 1 for the actor of a rate event, exposure = length of the interval), the
+               exponential rate of an actor is exp(x'b); fitted as a Poisson regression with an offset.
+     choice  : one row per candidate group of a joining event (chosen = 1 for the group that is joined); conditional logit.
+   ========================================================================================================================== */
+void dyi_err(string scalar msg)
+{
+	errprintf(msg + "\n")
+	_error(198)
+}
+
+real scalar dyi_sd(real colvector x) {
+	if (rows(x) < 2) return(.)
+	return(sqrt(variance(x)))
+}
+
+real scalar dyi_gstat(string scalar kind, string scalar sub, real scalar i, real matrix sm, real matrix G, real colvector att, real matrix net, real colvector deg, real scalar nm, real scalar nactors)
+{
+	real scalar ai, mu, sd, v, m
+	real colvector a, d
+
+	/* statistics over the other members sm of the group of actor i (rows(sm) >= 1), or for size over all members nm */
+	if (kind == "size") {
+		if (sub == "identity") return(nm)
+		if (sub == "squared") return(nm^2)
+		if (sub == "dummy") return(nm > 2)
+		dyi_err("size: unknown subtype " + sub)
+	}
+	if (kind == "diff" | kind == "sim" | kind == "same" | kind == "alter") {
+		a = att[sm]
+		ai = att[i]
+		mu = mean(att); sd = dyi_sd(att)
+	}
+	if (kind == "diff" | kind == "sim") {
+		if (sub == "averaged_sum") v = mean(abs(a :- ai))
+		else if (sub == "mean") v = abs(mean(a) - ai)
+		else if (sub == "mean_squared") v = (mean(a) - ai)^2
+		else if (sub == "min") v = abs(min(a) - ai)
+		else if (sub == "min_squared") v = (min(a) - ai)^2
+		else if (sub == "max") v = abs(max(a) - ai)
+		else if (sub == "max_squared") v = (max(a) - ai)^2
+		else dyi_err("diff: unknown subtype " + sub)
+		return(kind == "sim" ? -v : v)
+	}
+	if (kind == "same") {
+		if (sub == "proportion") return(mean(a :== ai))
+		if (sub == "count") return(sum(a :== ai))
+		if (sub == "presence") return(min(a :== ai))
+		dyi_err("same: unknown subtype " + sub)
+	}
+	if (kind == "alter") {
+		m = mean(a)
+		if (sub == "mean") return(m)
+		if (sub == "mean_squared") return(m^2)
+		if (sub == "mean_centered") return(m - mu)
+		if (sub == "mean_centered_squared") return((m - mu)^2)
+		if (sub == "mean_normalized") return(sd > 0 ? (m - mu) / sd : 0)
+		if (sub == "min") return(min(a))
+		if (sub == "min_squared") return(min(a)^2)
+		if (sub == "min_centered") return(min(a :- mu))
+		if (sub == "min_centered_squared") return(min(a :- mu)^2)
+		if (sub == "max") return(max(a))
+		if (sub == "max_squared") return(max(a)^2)
+		if (sub == "max_centered") return(max(a :- mu))
+		if (sub == "max_centered_squared") return(max(a :- mu)^2)
+		if (sub == "range") return(max(a) - min(a))
+		dyi_err("alter: unknown subtype " + sub)
+	}
+	if (kind == "tie" | kind == "inertia") {
+		d = net[i, sm]'
+		if (sub == "count") return(sum(d :> 0))
+		if (sub == "proportion") return(mean(d :> 0))
+		if (sub == "presence") return(max(d :> 0))
+		if (sub == "min") return(min(d))
+		if (sub == "mean") return(mean(d))
+		if (sub == "max") return(max(d))
+		dyi_err(kind + ": unknown subtype " + sub)
+	}
+	if (kind == "alterpop" | kind == "alterdeg") {
+		mu = mean(deg); sd = dyi_sd(deg)
+		d = deg[sm]
+		if (sub == "mean") return(mean(d))
+		if (sub == "mean_centered") return(mean(d) - mu)
+		if (sub == "mean_normalized") return(sd > 0 ? (mean(d) - mu) / sd : 0)
+		if (sub == "min") return(min(d))
+		if (sub == "max") return(max(d))
+		dyi_err(kind + ": unknown subtype " + sub)
+	}
+	dyi_err("unknown DyNAM-i effect " + kind)
+	return(.)
+}
+
+/* a row of effects: kind, object (attribute or network column number, 0 if none), subtype, joining (rate only) */
+real scalar dyi_alone(real matrix G, real scalar i)
+{
+	real scalar g
+	g = selectindex(G[i, .] :== 1)[1]
+	return(sum(G[., g]) <= 1)
+}
+
+real rowvector dyi_ratestat_i(real scalar i, real matrix G, real matrix ATT, real matrix NETS, real matrix PAST, real matrix PW, string matrix EFF, real scalar n)
+{
+	real scalar e, P, g, ing, nm, k, jn, mu, sd, v, wi
+	real colvector sm, deg, att, members
+	real matrix net
+	real rowvector out
+	string scalar kind, sub
+
+	P = rows(EFF)
+	out = J(1, P, 0)
+	g = selectindex(G[i, .] :== 1)[1]
+	members = selectindex(G[., g] :== 1)
+	nm = rows(members)
+	ing = (nm > 1)
+	sm = select(members, members :!= i)
+	deg = rowsum(PAST)
+	for (e = 1; e <= P; e++) {
+		kind = EFF[e, 1]; sub = EFF[e, 3]; jn = strtoreal(EFF[e, 4])
+		k = strtoreal(EFF[e, 2])
+		if (kind == "intercept") {
+			out[e] = (jn == 1 ? !ing : ing); continue
+		}
+		wi = (cols(EFF) >= 5 ? strtoreal(EFF[e, 5]) : 0)
+		if (wi > 0) deg = rowsum(PW[., ((wi - 1) * n + 1)..(wi * n)])
+		else deg = rowsum(PAST)
+		if (kind == "ego" | kind == "egopop" | kind == "egodeg") {
+			if ((jn == 1 & ing) | (jn == -1 & !ing)) continue
+			if (kind == "ego") {
+				att = ATT[., k]; v = att[i]; mu = mean(att); sd = dyi_sd(att)
+			}
+			else {
+				v = deg[i]; mu = mean(deg); sd = dyi_sd(deg)
+			}
+			if (sub == "identity") out[e] = v
+			else if (sub == "squared") out[e] = v^2
+			else if (sub == "centered") out[e] = v - mu
+			else if (sub == "normalized") out[e] = (sd > 0 ? (v - mu) / sd : 0)
+			else dyi_err(kind + ": unknown subtype " + sub)
+			continue
+		}
+		/* group effects of the rate: leaving only (joining = -1) */
+		if (jn != -1 | !ing) continue
+		att = (k > 0 & (kind == "diff" | kind == "same" | kind == "alter" | kind == "sim")) ? ATT[., k] : J(n, 1, 0)
+		net = (k > 0 & (kind == "tie")) ? NETS[., ((k - 1) * n + 1)..(k * n)] : (wi > 0 ? PW[., ((wi - 1) * n + 1)..(wi * n)] : PAST)
+		out[e] = dyi_gstat(kind, sub, i, sm, G, att, net, deg, nm, n)
+	}
+	return(out)
+}
+
+real rowvector dyi_choicestat(real scalar i, real scalar j, real matrix G, real matrix ATT, real matrix NETS, real matrix PAST, real matrix PW, string matrix EFF, real scalar n)
+{
+	real scalar e, P, k, nm, wi
+	real colvector members, sm, deg, att
+	real matrix net
+	real rowvector out
+	string scalar kind, sub
+
+	P = rows(EFF)
+	out = J(1, P, 0)
+	members = selectindex(G[., j] :== 1)
+	nm = rows(members)
+	if (nm == 0) return(out)
+	sm = select(members, members :!= i)
+	for (e = 1; e <= P; e++) {
+		kind = EFF[e, 1]; sub = EFF[e, 3]; k = strtoreal(EFF[e, 2])
+		wi = (cols(EFF) >= 5 ? strtoreal(EFF[e, 5]) : 0)
+		if (wi > 0) deg = rowsum(PW[., ((wi - 1) * n + 1)..(wi * n)])
+		else deg = rowsum(PAST)
+		if (kind == "size") {
+			out[e] = dyi_gstat(kind, sub, i, sm, G, J(n, 1, 0), PAST, deg, nm, n); continue
+		}
+		if (kind == "dyad") {
+			out[e] = (nm == 1); continue
+		}
+		if (rows(sm) == 0) continue
+		att = (kind == "diff" | kind == "same" | kind == "alter" | kind == "sim") ? ATT[., k] : J(n, 1, 0)
+		net = (kind == "tie") ? NETS[., ((k - 1) * n + 1)..(k * n)] : (wi > 0 ? PW[., ((wi - 1) * n + 1)..(wi * n)] : PAST)
+		out[e] = dyi_gstat(kind, sub, i, sm, G, att, net, deg, nm, n)
+	}
+	return(out)
+}
+
+/*
+  EV: one row per event in processing order: type (1 dependent, 2 exogenous, 3 past interaction), time, a, b, increment.
+  OPP: one row per joining event (dependent type, increment > 0, in order) with 1 for the candidate groups.
+  mode: "rate" or "choice". Returns the row matrix described above: eventid, actor/group, y, exposure, statistics.
+*/
+/*
+  Data preparation for DyNAM-i (goldfish: defineGroups_interaction). REC: one row per interaction (actor a, actor b, start, end) of two actors
+  in 1..n. At every time at which an interaction starts or ends the groups are the interaction groups of the actors (an actor is put in the
+  group of its lowest-numbered interaction partner when that has a lower number, as in goldfish), and the change from the groups before to the groups
+  after is written as dependent events (leaving and joining a group), exogenous events (the actor's own singleton group appears or disappears) and
+  past-interaction events (the new group mates). Where goldfish draws the order of simultaneous changes at random, this uses the ascending order.
+  Returns EV (type 1 dependent, 2 exogenous, 3 past interaction; time, a, b, increment: in processing order) and OPP (one row per joining event:
+  1 for the groups that can be joined).
+*/
+real scalar dyi_freeid(real colvector cg, real scalar n)
+{
+	real scalar g
+	for (g = 1; g <= n; g++) if (!any(cg :== g)) return(g)
+	return(.)
+}
+
+void dyi_prep(real matrix REC, real scalar n, real matrix EV, real matrix OPP)
+{
+	real colvector times, cg, tg, sz, order0, members, prevg, avail, taken, others, mv, pgm, single0, act, gm
+	real matrix A, TG
+	real scalar ti, t, i, j, r, a, b, g, T, kept, newkept, newg, pg, mx, ntimes, nn, k, anyact
+	real rowvector opp
+
+	times = uniqrows(sort(REC[., 3] \ REC[., 4], 1))
+	cg = (1::n)
+	EV = J(0, 6, .)
+	OPP = J(0, n, 0)
+	order0 = 0
+	for (ti = 1; ti <= rows(times); ti++) {
+		t = times[ti]
+		/* the groups at time t */
+		A = J(n, n, 0)
+		for (r = 1; r <= rows(REC); r++) {
+			if (REC[r, 3] <= t & REC[r, 4] > t) {
+				A[REC[r, 1], REC[r, 2]] = 1
+				A[REC[r, 2], REC[r, 1]] = 1
+			}
+		}
+		tg = J(n, 1, 0)
+		g = 1
+		for (a = 1; a <= n; a++) {
+			nn = selectindex(A[a, .] :== 1)
+			if (cols(nn) > 0) if (min(nn) < a) {
+				tg[a] = tg[min(nn)]
+				continue
+			}
+			tg[a] = g
+			g++
+		}
+		sz = J(n, 1, 0)
+		for (a = 1; a <= n; a++) sz[tg[a]] = sz[tg[a]] + 1
+		/* groups of size > 1 at the start of this time (singletons are the others) */
+		single0 = J(n, 1, 0)
+		for (g = 1; g <= n; g++) single0[g] = (sum(cg :== g) == 1)
+		taken = J(0, 1, .)
+		/* the groups with more than one actor, in ascending order of their first actor */
+		for (T = 1; T <= max(tg); T++) {
+			if (sz[T] <= 1) continue
+			members = selectindex(tg :== T)
+			prevg = uniqrows(cg[members])
+			avail = J(0, 1, .)
+			for (j = 1; j <= rows(prevg); j++) if (!any(taken :== prevg[j])) avail = avail \ prevg[j]
+			newkept = 0
+			if (rows(avail) > 0) {
+				gm = J(rows(avail), 1, 0)
+				for (j = 1; j <= rows(avail); j++) gm[j] = sum(cg :== avail[j])
+				if (max(gm) > 1) avail = select(avail, gm :> 1)
+				kept = avail[1]
+			}
+			else {
+				newkept = 1
+				kept = dyi_freeid(cg, n)
+			}
+			taken = taken \ kept
+			/* the actors that move to the kept group, previous group by previous group */
+			mv = (newkept ? members : select(members, cg[members] :!= kept))
+			pgm = uniqrows(cg[mv])
+			for (j = 1; j <= rows(pgm); j++) {
+				pg = pgm[j]
+				for (k = 1; k <= rows(mv); k++) {
+					a = mv[k]
+					if (cg[a] != pg) continue
+					newg = .
+					if (!single0[pg]) {
+						order0++
+						EV = EV \ (1, t, a, pg, -1, order0)
+						newg = dyi_freeid(cg, n)
+						order0++
+						EV = EV \ (2, t, a, newg, 1, order0)
+						cg[a] = newg
+					}
+					order0++
+					EV = EV \ (1, t, a, kept, 1, order0)
+					OPP = OPP \ J(1, n, 0)
+					OPP[rows(OPP), uniqrows(cg)'] = J(1, rows(uniqrows(cg)), 1)
+					others = selectindex(cg :== kept)
+					for (i = 1; i <= rows(others); i++) {
+						order0++
+						EV = EV \ (3, t, a, others[i], 1, order0)
+					}
+					cg[a] = kept
+					order0++
+					EV = EV \ (2, t, a, (single0[pg] ? pg : newg), -1, order0)
+				}
+			}
+		}
+		/* the actors that are alone in their new group and leave the group they are in */
+		act = selectindex(sz[tg] :== 1)
+		if (rows(act) > 0) {
+			prevg = uniqrows(cg[act])
+			for (j = 1; j <= rows(prevg); j++) {
+				pg = prevg[j]
+				if (sum(cg :== pg) <= 1) continue
+				gm = selectindex(cg :== pg)
+				mx = max(sz[tg[gm]] :> 1)
+				if (mx == 0) gm = gm[2::rows(gm)]
+				else gm = select(gm, sz[tg[gm]] :== 1)
+				for (k = 1; k <= rows(gm); k++) {
+					a = gm[k]
+					order0++
+					EV = EV \ (1, t, a, pg, -1, order0)
+					newg = dyi_freeid(cg, n)
+					cg[a] = newg
+					order0++
+					EV = EV \ (2, t, a, newg, 1, order0)
+				}
+			}
+		}
+	}
+}
+
+/*
+  dyi_parseterms(): the effects of nwdynami as a string matrix for dyi_run(): one term per row, separated by "|" in the text:
+    kind [attribute or network name] [subtype] [joining: 1 or -1] [window(#)]
+  Returns EFF (kind, object number, subtype, joining, window number), lists the actor attributes (attn) and networks (netn) used, the distinct
+  windows (win) and the coefficient labels. mode is "rate" or "choice".
+*/
+string matrix dyi_parseterms(string scalar txt, string scalar mode, string rowvector attn, string rowvector netn, real rowvector win, string colvector labs)
+{
+	string rowvector parts, tk
+	string matrix EFF
+	string scalar kind, obj, sub, jn, wtxt, lab, tok, dsub
+	real scalar i, j, k, w, hasobj, isnet, ratesonly, chonly, nt
+	string rowvector attrkinds, netkinds, ratekinds, chkinds, allkinds
+
+	attrkinds = ("ego", "diff", "same", "alter", "sim")
+	netkinds = ("tie")
+	allkinds = ("intercept", "ego", "diff", "same", "alter", "sim", "tie", "size", "egopop", "egodeg", "alterpop", "alterdeg", "inertia", "dyad")
+	parts = tokens(txt, "|")
+	parts = select(parts, parts :!= "|")
+	EFF = J(0, 5, "")
+	attn = J(1, 0, ""); netn = J(1, 0, ""); win = J(1, 0, .)
+	labs = J(0, 1, "")
+	for (i = 1; i <= cols(parts); i++) {
+		tk = tokens(strtrim(parts[i]))
+		if (cols(tk) == 0) continue
+		kind = strlower(tk[1])
+		if (!any(allkinds :== kind)) dyi_err("nwdynami: unknown effect '" + kind + "'")
+		ratesonly = any(("intercept", "ego", "egopop", "egodeg") :== kind)
+		chonly = any(("inertia", "dyad") :== kind)
+		if (ratesonly & mode == "choice") dyi_err("nwdynami: effect '" + kind + "' is for the rate sub-model only")
+		if (chonly & mode == "rate") dyi_err("nwdynami: effect '" + kind + "' is for the choice sub-model only")
+		isnet = any(netkinds :== kind)
+		hasobj = (any(attrkinds :== kind) | isnet)
+		k = 2
+		obj = ""
+		if (hasobj) {
+			if (cols(tk) < 2) dyi_err("nwdynami: effect '" + kind + "' needs a " + (isnet ? "network" : "variable of the actor frame"))
+			obj = tk[2]
+			k = 3
+		}
+		dsub = ""
+		if (kind == "ego") dsub = "identity"
+		else if (kind == "diff" | kind == "sim") dsub = "averaged_sum"
+		else if (kind == "same") dsub = "proportion"
+		else if (kind == "alter") dsub = "mean"
+		else if (kind == "tie" | kind == "inertia") dsub = "proportion"
+		else if (kind == "size") dsub = "identity"
+		else if (kind == "egopop" | kind == "egodeg") dsub = "normalized"
+		else if (kind == "alterpop" | kind == "alterdeg") dsub = "mean_normalized"
+		sub = dsub
+		jn = (kind == "intercept" | kind == "ego" | kind == "egopop" | kind == "egodeg") ? "1" : "-1"
+		wtxt = ""
+		for (j = k; j <= cols(tk); j++) {
+			tok = strlower(tk[j])
+			if (substr(tok, 1, 7) == "window(" & substr(tok, strlen(tok), 1) == ")") wtxt = substr(tok, 8, strlen(tok) - 8)
+			else if (tok == "1" | tok == "-1") jn = tok
+			else sub = tok
+		}
+		if (mode == "choice") jn = ""
+		w = 0
+		if (wtxt != "") {
+			if (kind != "inertia" & kind != "alterpop" & kind != "alterdeg" & kind != "egopop" & kind != "egodeg") dyi_err("nwdynami: window() applies to the effects of the past-interaction network (inertia, alterpop, alterdeg, egopop, egodeg)")
+			if (strtoreal(wtxt) >= . | strtoreal(wtxt) <= 0) dyi_err("nwdynami: window(" + wtxt + ") must be a positive number")
+			w = selectindex(win :== strtoreal(wtxt))
+			if (cols(w) == 0) {
+				win = win, strtoreal(wtxt)
+				w = cols(win)
+			}
+		}
+		k = 0
+		if (hasobj) {
+			if (isnet) {
+				k = selectindex(netn :== obj)
+				if (cols(k) == 0) {
+					netn = netn, obj
+					k = cols(netn)
+				}
+			}
+			else {
+				k = selectindex(attn :== obj)
+				if (cols(k) == 0) {
+					attn = attn, obj
+					k = cols(attn)
+				}
+			}
+		}
+		EFF = EFF \ (kind, strofreal(k), sub, jn, strofreal(w))
+		lab = kind + (obj != "" ? "_" + obj : "") + (sub != dsub ? "_" + sub : "") + (jn == "-1" & any(("ego", "egopop", "egodeg") :== kind) ? "_leave" : (jn == "1" & any(("diff", "same", "alter", "sim", "tie", "size", "alterpop", "alterdeg") :== kind) ? "_join" : "")) + (w > 0 ? "_w" + strofreal(win[w]) : "")
+		labs = labs \ lab
+	}
+	if (rows(EFF) == 0) dyi_err("nwdynami: give at least one effect in terms()")
+	return(EFF)
+}
+
+/* number of time points at which the groups implied by the events differ from the interaction groups of the records (0 for a correct preparation) */
+real scalar dyi_partition_check(real matrix EV, real matrix REC, real scalar n)
+{
+	real matrix G, A, same1, same2
+	real colvector tg
+	real scalar e, t, a, g, bad, ne, i
+	real rowvector nb
+
+	G = I(n)
+	bad = 0
+	ne = rows(EV)
+	for (e = 1; e <= ne; e++) {
+		if (EV[e, 1] != 3) G[EV[e, 3], EV[e, 4]] = G[EV[e, 3], EV[e, 4]] + EV[e, 5]
+		if (any(G :< 0)) bad++
+		if (e == ne) {
+			t = EV[e, 2]
+		}
+		else if (EV[e + 1, 2] != EV[e, 2]) {
+			t = EV[e, 2]
+		}
+		else continue
+		A = J(n, n, 0)
+		for (i = 1; i <= rows(REC); i++) {
+			if (REC[i, 3] <= t & REC[i, 4] > t) {
+				A[REC[i, 1], REC[i, 2]] = 1
+				A[REC[i, 2], REC[i, 1]] = 1
+			}
+		}
+		tg = J(n, 1, 0)
+		g = 1
+		for (a = 1; a <= n; a++) {
+			nb = selectindex(A[a, .] :== 1)
+			if (cols(nb) > 0) {
+				if (min(nb) < a) {
+					tg[a] = tg[min(nb)]
+					continue
+				}
+			}
+			tg[a] = g
+			g++
+		}
+		same1 = ((tg * J(1, n, 1)) :== (J(n, 1, 1) * tg'))
+		same2 = (G * G') :> 0
+		if (any(same1 :!= same2)) bad++
+	}
+	return(bad)
+}
+
+real matrix dyi_pastw(real matrix HP, real scalar now, real rowvector WIN, real scalar n)
+{
+	real matrix PW, M
+	real scalar w, r
+	PW = J(n, n * cols(WIN), 0)
+	for (w = 1; w <= cols(WIN); w++) {
+		M = J(n, n, 0)
+		for (r = 1; r <= rows(HP); r++) {
+			if (HP[r, 1] >= now - WIN[w]) {
+				M[HP[r, 2], HP[r, 3]] = M[HP[r, 2], HP[r, 3]] + HP[r, 4]
+				if (HP[r, 2] != HP[r, 3]) M[HP[r, 3], HP[r, 2]] = M[HP[r, 3], HP[r, 2]] + HP[r, 4]
+			}
+		}
+		PW[., ((w - 1) * n + 1)..(w * n)] = M
+	}
+	return(PW)
+}
+
+real matrix dyi_run(string scalar mode, real matrix EV, real matrix OPP, real matrix ATT, real matrix NETS, string matrix EFF, real scalar n, real scalar nrowsmax, real rowvector WIN)
+{
+	real matrix G, PAST, R, S, PW, HP
+	real scalar e, ne, tprev, dt, a, b, incr, type, joink, r, i, j, P, nr
+	real rowvector cands
+
+	P = rows(EFF)
+	G = I(n)
+	PAST = J(n, n, 0)
+	ne = rows(EV)
+	R = J(nrowsmax, 4 + P, .)
+	nr = 0
+	joink = 0
+	HP = J(0, 4, .)
+	PW = J(n, n * max((cols(WIN), 1)), 0)
+	tprev = EV[1, 2]
+	for (e = 1; e <= ne; e++) {
+		type = EV[e, 1]; dt = EV[e, 2] - tprev; a = EV[e, 3]; b = EV[e, 4]; incr = EV[e, 5]
+		if (cols(WIN) > 0 & rows(HP) > 0) PW = dyi_pastw(HP, EV[e, 2], WIN, n)
+		if (mode == "rate") {
+			if (type == 1) {
+				if (dt > 0) {
+					for (i = 1; i <= n; i++) {
+						nr++
+						R[nr, .] = (e, i, (i == a), dt, dyi_ratestat_i(i, G, ATT, NETS, PAST, PW, EFF, n))
+					}
+				}
+				else {
+					nr++
+					R[nr, .] = (e, a, 1, 0, dyi_ratestat_i(a, G, ATT, NETS, PAST, PW, EFF, n))
+				}
+			}
+			else if (dt > 0) {
+				for (i = 1; i <= n; i++) {
+					nr++
+					R[nr, .] = (e, i, 0, dt, dyi_ratestat_i(i, G, ATT, NETS, PAST, PW, EFF, n))
+				}
+			}
+		}
+		else if (type == 1 & incr > 0) {
+			joink++
+			cands = selectindex(OPP[joink, .] :!= 0)
+			for (j = 1; j <= cols(cands); j++) {
+				nr++
+				R[nr, .] = (joink, cands[j], (cands[j] == b), a, dyi_choicestat(a, cands[j], G, ATT, NETS, PAST, PW, EFF, n))
+			}
+		}
+		if (type == 3) {
+			HP = HP \ (EV[e, 2], a, b, incr)
+			PAST[a, b] = PAST[a, b] + incr
+			if (a != b) PAST[b, a] = PAST[b, a] + incr
+		}
+		else G[a, b] = G[a, b] + incr
+		tprev = EV[e, 2]
+		if (nr + n + 2 > nrowsmax) {
+			R = R \ J(nrowsmax, 4 + P, .)
+			nrowsmax = 2 * nrowsmax
+		}
+	}
+	return(R[1::nr, .])
+}
+
+end
