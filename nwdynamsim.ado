@@ -4,13 +4,20 @@
 capture program drop nwdynamsim
 program define nwdynamsim, rclass
 	version 14
-	syntax , NSim(integer) FRAme(name) [SEED(integer -1) RATEPAR(name) CHOICEPAR(name) REPLACE]
+	syntax , NSim(integer) FRAme(name) [SEED(integer -1) RATEPAR(name) CHOICEPAR(name) STEP(string) REPLACE]
 	_nwdynam_libcheck
 	foreach k in rate choice {
 		capture confirm frame __nwdynam_last_`k'
 		if _rc {
 			di as err "{p 0 0 2}nwdynamsim needs a fitted rate model with {bf:intercept} and a fitted choice model of the same network: fit {bf:nwdynam, submodel(rate) intercept ...} and {bf:nwdynam, submodel(choice) ...} first (the last of each is used).{p_end}"
 			exit 301
+		}
+	}
+	if "`step'" != "" {
+		capture confirm number `step'
+		if _rc | real("`step'") <= 0 {
+			di as err "step(): a positive time"
+			exit 198
 		}
 	}
 	if `nsim' < 1 | `nsim' > 100000 {
@@ -45,7 +52,7 @@ program define nwdynamsim, rclass
 	tempname tab
 	frame create `tab'
 	capture noisily {
-		mata: __nwdynam_pp = dynam_sim_proc(`nsim', `sd', st_matrix("`tr'"), st_matrix("`tc'"))
+		mata: __nwdynam_pp = dynam_sim_proc(`nsim', `sd', st_matrix("`tr'"), st_matrix("`tc'"), `=cond("`step'" == "", ".", "`step'")')
 		mata: st_local("__nN", strofreal(cols(__nwdynam_pp) / 3))
 		frame `tab' {
 			mata: st_addobs(`nsim' * `__nN')

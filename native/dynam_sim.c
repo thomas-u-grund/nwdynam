@@ -1934,21 +1934,68 @@ static int sim_choice(Spec *sp, const double *theta, nwint nsim, uint64_t seed, 
 /* ------------------------------------------------------------------
    Process simulation (code 51): the whole event process of the sub-models rate (with intercept) and choice together. Every simulated event
    draws the waiting time from the exponential distribution of the total rate, the sender from the rates and the receiver from the choice
-   probabilities, both in the state that the simulated events have produced. Starts at the time of the first observed event. Needs the
-   same events in both blobs; not available with windows, decay, recency, covariate or composition changes, opportunities, or extra terms.
+   probabilities, both in the state that the simulated events have produced. Starts at the time of the first observed event, has as many events
+   as the fit and respects the windows, the changes of covariates and of the composition, opportunities (the i-th simulated event uses the list
+   of the i-th observed event) and the extra terms. Where the hazard changes at a known time (an expiry, a change, an event of another
+   network) the waiting time is drawn again from there (the exponential distribution has no memory); statistics that change continuously
+   (recency and decay terms) are held constant over steps of `step' time units.
    ------------------------------------------------------------------ */
-static int sim_process(Spec *spR, Spec *spC, const double *thR, const double *thC, nwint nsim, uint64_t seed, nwint base) {
+static double next_boundary(const Spec *sp, const State *st, nwint gs) {
+	int q, t;
+	double b = 1e300;
+	for (q = 0; q < 5; q++) {
+		double e;
+		if (!st->W[q] || st->ptr[q] >= gs) continue;
+		e = sp->ev[5 * st->ptr[q] + 2] + sp->win[q];
+		if (e < b) b = e;
+	}
+	if (st->cpos < sp->C && sp->chg[4 * st->cpos + 2] < b) b = sp->chg[4 * st->cpos + 2];
+	if (st->pres && st->ppos < sp->Cp && sp->pchg[3 * st->ppos + 1] < b) b = sp->pchg[3 * st->ppos + 1];
+	for (t = 0; t < sp->nxt; t++) {
+		const XTermSpec *ts = &sp->xt[t];
+		const XTState *x = &st->xs[t];
+		int nsl = (ts->lb >= 0) ? 2 : 1, win = (ts->win < NOWIN), m;
+		for (m = 0; m < nsl; m++) {
+			int L = xt_layer(ts, m);
+			nwint ne = (L == 0) ? sp->N : sp->xl[L - 1].ne;
+			const double *ev = (L == 0) ? sp->ev : sp->xl[L - 1].ev;
+			int stride = (L == 0) ? 5 : 4;
+			if (L != 0 && x->pc[m] < ne && ev[stride * x->pc[m] + 2] < b) b = ev[stride * x->pc[m] + 2];
+			if (win && x->pe[m] < x->pc[m]) {
+				double te = ev[stride * x->pe[m] + 2] + ts->win;
+				if (te < b) b = te;
+			}
+		}
+	}
+	return b;
+}
+
+static int sim_continuous(const Spec *spR, const Spec *spC) {
+	int t;
+	if (has_eff(spR, 7) || has_eff(spR, 8)) return 1;
+	for (t = 0; t < spC->nxt; t++) if (spC->xt[t].type >= XT_DINERTIA) return 1;
+	for (t = 0; t < spR->nxt; t++) if (spR->xt[t].type >= XT_DINERTIA) return 1;
+	return 0;
+}
+
+static void sim_advance(Spec *sp, State *st, nwint gs, double te) {
+	st->tnow = te;
+	expire(sp, st, gs, te);
+	apply_changes(sp, st, te);
+	if (sp->nxt > 0) xadvance(sp, st, gs, te);
+	if (st->pres) apply_pres(sp, st, te);
+}
+
+static int sim_process(Spec *spR, Spec *spC, const double *thR, const double *thC, nwint nsim, uint64_t seed, nwint base, double step) {
 	nwint n = spR->n, N = spR->N, i, j, rep, nrisk;
-	int PR = spR->P + 1, PC = spC->P, k, rc = 0, q;
+	int PR = spR->P + 1, PC = spC->P, k, rc = 0, cont;
 	double *XR = NULL, *XC = NULL, *lam = NULL, *lp = NULL, *Pr = NULL, *tmp = NULL;
-	double *evR = (double *)spR->ev, *evC = (double *)spC->ev;
+	double *evR = (double *)spR->ev, *evC = (double *)spC->ev, t0;
 	if (spR->model != M_RATEINT || spC->model != M_CHOICE) { SF_error("dynam_sim: process simulation needs a rate fit with intercept and a choice fit\n"); return 198; }
 	if (spR->N != spC->N || spR->n != spC->n || spR->n1 != spC->n1) { SF_error("dynam_sim: the two fits are not on the same network\n"); return 198; }
-	if (spR->C > 0 || spC->C > 0 || spR->Cp > 0 || spC->Cp > 0 || spR->opp || spC->opp || spR->nxt > 0 || spC->nxt > 0) {
-		SF_error("dynam_sim: process simulation is not available with covariate or composition changes, opportunities or extra terms\n"); return 198;
-	}
-	for (q = 0; q < 5; q++) if (spR->win[q] < NOWIN || spC->win[q] < NOWIN) { SF_error("dynam_sim: process simulation is not available with windows\n"); return 198; }
-	if (has_eff(spR, 7) || has_eff(spR, 8)) { SF_error("dynam_sim: process simulation is not available with recency effects\n"); return 198; }
+	cont = sim_continuous(spR, spC);
+	if (cont && !(step > 0.0)) { SF_error("dynam_sim: the step must be positive\n"); return 198; }
+	t0 = evR[2];
 	nrisk = (spR->n1 > 0 ? spR->n1 : n);
 	XR = (double *)malloc((size_t)PR * (size_t)n * sizeof(double));
 	XC = (double *)malloc((size_t)(PC > 0 ? PC : 1) * (size_t)n * sizeof(double));
@@ -1960,30 +2007,66 @@ static int sim_process(Spec *spR, Spec *spC, const double *thR, const double *th
 	g_rng = seed * 0x2545F4914F6CDD1DULL + 0x9876543ULL;
 	for (rep = 0; rep < nsim && rc == 0; rep++) {
 		State sR, sC;
-		double t = evR[2], tot, u, acc, mx, sumP;
+		double t = t0, tot, u, acc, mx, sumP;
+		nwint gs = 0;
 		memset(&sR, 0, sizeof(State)); memset(&sC, 0, sizeof(State));
 		if ((rc = state_init(spR, &sR)) != 0) break;
 		if ((rc = state_init(spC, &sC)) != 0) { state_free(&sR); break; }
 		for (i = 0; i < N && rc == 0; i++) {
 			nwint s = 0, r = -1;
-			rate_stats(spR, &sR, XR, 1);
-			tot = 0.0;
-			for (j = 0; j < n; j++) {
-				double e = 0.0;
-				if (j >= nrisk) { lam[j] = 0.0; continue; }
-				for (k = 0; k < PR; k++) e += thR[k] * XR[(size_t)k * (size_t)n + j];
-				if (e > 700.0) e = 700.0;
-				lam[j] = exp(e);
-				tot += lam[j];
+			double tev = 0.0;
+			long guard = 0;
+			for (;;) {
+				double te = nextafter(t, 1e300), tb, wait, tc;
+				if (++guard > 50000000L) { SF_error("dynam_sim: the simulation does not advance\n"); rc = 198; break; }
+				sim_advance(spR, &sR, gs, te);
+				sim_advance(spC, &sC, gs, te);
+				rate_stats(spR, &sR, XR, 1);
+				tot = 0.0;
+				for (j = 0; j < n; j++) {
+					double e = 0.0;
+					if (j >= nrisk || (sR.pres && !sR.pres[j])) { lam[j] = 0.0; continue; }
+					for (k = 0; k < PR; k++) e += thR[k] * XR[(size_t)k * (size_t)n + j];
+					if (e > 700.0) e = 700.0;
+					lam[j] = exp(e);
+					tot += lam[j];
+				}
+				tb = next_boundary(spR, &sR, gs);
+				{ double bc = next_boundary(spC, &sC, gs); if (bc < tb) tb = bc; }
+				if (cont && t + step < tb) tb = t + step;
+				wait = (tot > 0.0) ? -log(rng_u()) / tot : 1e300;
+				tc = t + wait;
+				if (tb < 1e299 && tc >= tb) {
+					if (tb <= t) tb = nextafter(t, 1e300);
+					t = tb;
+					continue;
+				}
+				if (tc >= 1e299) { SF_error("dynam_sim: no actor can send an event\n"); rc = 198; break; }
+				tev = tc;
+				break;
 			}
-			t += -log(rng_u()) / tot;
-			u = rng_u() * tot; acc = 0.0;
-			for (j = 0; j < nrisk; j++) { acc += lam[j]; s = j; if (u < acc) break; }
+			if (rc) break;
+			/* the sender, then the receiver in the state at the event time */
+			u = rng_u() * 0.0; (void)u;
+			{
+				double wsum = 0.0, uu;
+				for (j = 0; j < n; j++) wsum += lam[j];
+				uu = rng_u() * wsum; acc = 0.0;
+				for (j = 0; j < nrisk; j++) { if (lam[j] <= 0.0) continue; acc += lam[j]; s = j; if (uu < acc) break; }
+			}
+			sC.tnow = tev;
 			choice_stats(spC, &sC, s, XC, tmp);
 			for (j = 0; j < n; j++) lp[j] = 0.0;
 			for (k = 0; k < PC; k++) for (j = 0; j < n; j++) lp[j] += thC[k] * XC[(size_t)k * (size_t)n + j];
 			lp[s] = -1e300;
 			if (spC->n1 > 0) for (j = 0; j < spC->n1; j++) lp[j] = -1e300;
+			if (sC.pres) for (j = 0; j < n; j++) if (!sC.pres[j]) lp[j] = -1e300;
+			if (spC->opp) {
+				/* the list of the observed event i; when it leaves no candidate besides the simulated sender, the whole risk set is used */
+				int any = 0;
+				for (j = 0; j < n; j++) if (lp[j] > -1e299 && spC->opp[i * n + j] != 0.0) any = 1;
+				if (any) for (j = 0; j < n; j++) if (spC->opp[i * n + j] == 0.0) lp[j] = -1e300;
+			}
 			mx = -1e300;
 			for (j = 0; j < n; j++) if (lp[j] > mx) mx = lp[j];
 			if (mx < -1e299) { SF_error("dynam_sim: no candidate receiver\n"); rc = 198; break; }
@@ -1993,13 +2076,16 @@ static int sim_process(Spec *spR, Spec *spC, const double *thR, const double *th
 			for (j = 0; j < n; j++) { if (Pr[j] > 0.0) { acc += Pr[j]; r = j; if (u < acc) break; } }
 			evR[5 * i] = evC[5 * i] = (double)(s + 1);
 			evR[5 * i + 1] = evC[5 * i + 1] = (double)(r + 1);
-			evR[5 * i + 2] = evC[5 * i + 2] = t;
+			evR[5 * i + 2] = evC[5 * i + 2] = tev;
+			evR[5 * i + 3] = evC[5 * i + 3] = 1.0;
 			evR[5 * i + 4] = evC[5 * i + 4] = 1.0;
 			SF_vstore(1, (ST_int)(base + 1 + rep * 3 * N + i), (ST_double)(s + 1));
 			SF_vstore(1, (ST_int)(base + 1 + rep * 3 * N + N + i), (ST_double)(r + 1));
-			SF_vstore(1, (ST_int)(base + 1 + rep * 3 * N + 2 * N + i), (ST_double)t);
+			SF_vstore(1, (ST_int)(base + 1 + rep * 3 * N + 2 * N + i), (ST_double)tev);
 			apply_event(spR, &sR, i);
 			apply_event(spC, &sC, i);
+			gs = i + 1;
+			t = tev;
 		}
 		state_free(&sR); state_free(&sC);
 	}
@@ -2036,6 +2122,7 @@ STDLL stata_call(int argc, char *argv[]) {
 	if (code == 51) {
 		nwint L1 = (nwint)atof(strtok(NULL, " \t")), L2 = (nwint)atof(strtok(NULL, " \t")), nsim51 = (nwint)atof(strtok(NULL, " \t"));
 		uint64_t seed51 = (uint64_t)atof(strtok(NULL, " \t"));
+		double step51 = atof(strtok(NULL, " \t"));
 		int P1 = (int)atof(strtok(NULL, " \t")), P2, kk;
 		double *t1 = (double *)malloc((size_t)(P1 + 1) * sizeof(double)), *t2 = NULL;
 		Spec sp1, sp2;
@@ -2053,7 +2140,7 @@ STDLL stata_call(int argc, char *argv[]) {
 		if (rc51 == 0) { g_voff = L1; rc51 = spec_read(&sp2, L2); g_voff = 0; }
 		if (rc51 == 0) {
 			if (sp1.P + 1 != P1 || sp2.P != P2) { SF_error("dynam_sim: parameter count does not match the fit\n"); rc51 = 198; }
-			else rc51 = sim_process(&sp1, &sp2, t1, t2, nsim51, seed51, L1 + L2);
+			else rc51 = sim_process(&sp1, &sp2, t1, t2, nsim51, seed51, L1 + L2, step51);
 		}
 		free(sp1.blob); free(sp2.blob); free(t1); free(t2);
 		return rc51;

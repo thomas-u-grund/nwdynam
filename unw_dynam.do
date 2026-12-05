@@ -1443,7 +1443,7 @@ real rowvector dynam_sim_stats(real colvector snd, real colvector rcv, real colv
 	Process simulation (nwdynamsim): the blobs of the last rate fit (with intercept) and of the last choice fit go to the plugin (code 51) together with the parameters
 	(the estimates, or the given row vectors). Returns the nsim x 3N matrix of simulated senders, receivers and times (each replication: N senders, N receivers, N times).
 */
-real matrix dynam_sim_proc(real scalar nsim, real scalar seed, real rowvector thR, real rowvector thC)
+real matrix dynam_sim_proc(real scalar nsim, real scalar seed, real rowvector thR, real rowvector thC, real scalar step)
 {
 	string scalar orig, argstr, q
 	real scalar L1, L2, N, k, tot
@@ -1462,6 +1462,11 @@ real matrix dynam_sim_proc(real scalar nsim, real scalar seed, real rowvector th
 		errprintf("{p 0 0 2}nwdynamsim: the last rate fit and the last choice fit are not on the same network.{p_end}\n")
 		exit(198)
 	}
+	if (missing(step)) {
+		// default step of the statistics that change continuously: a twentieth of the mean time between the observed events
+		step = (b1[42 + 5 * (N - 1) + 3] - b1[42 + 3]) / (20 * N)
+		if (!(step > 0)) step = 1
+	}
 	tot = L1 + L2 + 3 * N * nsim + 4
 	stata("capture frame drop __nwdynam_simproc")
 	stata("frame create __nwdynam_simproc")
@@ -1470,7 +1475,7 @@ real matrix dynam_sim_proc(real scalar nsim, real scalar seed, real rowvector th
 	(void) st_addvar("double", ("v1", "v2"))
 	st_store((1::L1), "v1", b1)
 	st_store(((L1 + 1)::(L1 + L2)), "v1", b2)
-	argstr = "51 " + strofreal(L1, "%18.0f") + " " + strofreal(L2, "%18.0f") + " " + strofreal(nsim, "%18.0f") + " " + strofreal(seed, "%18.0f") + " " + strofreal(cols(thR))
+	argstr = "51 " + strofreal(L1, "%18.0f") + " " + strofreal(L2, "%18.0f") + " " + strofreal(nsim, "%18.0f") + " " + strofreal(seed, "%18.0f") + " " + strofreal(step, "%25.17g") + " " + strofreal(cols(thR))
 	for (k = 1; k <= cols(thR); k++) argstr = argstr + " " + strofreal(thR[k], "%25.17g")
 	argstr = argstr + " " + strofreal(cols(thC))
 	for (k = 1; k <= cols(thC); k++) argstr = argstr + " " + strofreal(thC[k], "%25.17g")
