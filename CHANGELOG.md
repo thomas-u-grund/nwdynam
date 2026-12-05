@@ -6,6 +6,7 @@ project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- Help: the link at the top of `nwdynam` and `nwdynam estat` points to the existing section of `nwtopical` (the old anchor did not exist).
 - Help: `nwdynam.sthlp` states the definitions of the default statistics plainly: `inertia` and `recip` are 0/1 tie indicators, not event counts; `indeg` and `outdeg` count distinct actors with a tie; the closure effects count paths of tie indicators; `nodetrans`; what the weighted options change; the closure effects have no weighted form.
 
 ## [1.11.3] - 2026-12-01
