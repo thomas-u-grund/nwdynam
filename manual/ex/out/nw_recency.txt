@@ -1,0 +1,16 @@
+. nwdynam mail, inertia recip recency(continue sendreceiver)
+------------------------------------------------------------
+Dynamic Network Actor Model - choice sub-model (MLE)
+Network: mail                          Actors: 154
+Events: 631                            Log likelihood: -2.30e+03
+Note: 3 events share a time point with an earlier event; events with equal
+times are simultaneous (as in goldfish).
+------------------------------------------------------------
+------------------------------------------------------------
+               mail | Coefficient  Std. err.      z    P>|z|
+--------------------+---------------------------------------
+            inertia |   .5203809   .3775017     1.38   0.168
+              recip |   2.267618   .1436539    15.79   0.000
+recencysendreceiver |   1.292493   .1240855    10.42   0.000
+    recencycontinue |   2.116163   .4145807     5.10   0.000
+------------------------------------------------------------

@@ -1,0 +1,22 @@
+. estat residuals, frame(res)
+
+Standardised residuals of the events (log probability of the observed choice min
+> us its expectation, divided by its standard deviation under the model)
+  Events: 630   mean:   0.25634   sd:   1.37506   (about 0 and 1 for a model tha
+> t fits)
+  Frame res: event, time, ll, expll, sdll, resid.
+
+. frame res: summarize resid
+
+    Variable |        Obs        Mean    Std. dev.       Min        Max
+-------------+---------------------------------------------------------
+       resid |        630    .2563366    1.375058  -3.232238   6.563058
+
+. estat residuals, frame(res2) window(1) replace
+
+Standardised residuals of the events (log probability of the observed choice min
+> us its expectation, divided by its standard deviation under the model)
+  Events: 630   mean:   0.25634   sd:   1.37506   (about 0 and 1 for a model tha
+> t fits)
+  Frame res2: event, time, ll, expll, sdll, resid, window, wresid (sum over each
+>  window of events divided by the square root of their number).

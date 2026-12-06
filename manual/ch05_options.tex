@@ -8,9 +8,14 @@ nwdynam [netname] [, submodel(choice|rate|choice_coordination) effect options
                      tie(netname) netterms(terms) ignorerep(effects)
                      change(varname netname [...]) increment
                      present(varname) compchange(netname) intercept
+                     totaldeg inertiadecay(#) recipdecay(#) indegdecay(#)
+                     outdegdecay(#) recency(string) controls(#)
+                     replacenets(netlist) transform(effect fn ...)
+                     tertiusagg(fn) fix(effect=value ...) scorefrom(#) scoreto(#)
                      seed(#) level(#) ci noci sequential]
 nwdynam version
-estat ic | eventlik | eventprob | outliers | changepoints | choiceplot | rateplot  [, ...]
+estat ic | eventlik | eventprob | outliers | changepoints | choiceplot | rateplot
+     | simulate | gof | residuals  [, ...]
 \end{lstlisting}
 \emph{netname} is the event network; without it the current network is used (\texttt{nwdynam} alone fits the default model of the current network). Typed without arguments, or with \opt{level()} only, after a fit, \texttt{nwdynam} redisplays the results; \texttt{estimates replay} works as well. The \texttt{estat} commands are described in Chapter~\ref{ch:postest}.
 
@@ -78,6 +83,23 @@ Option & C & R & K & Effect (Chapter~\ref{ch:effects})\\
 \opt{ignorerep(effects)} & x & & x & the named effects are 0 for pairs that already have a tie\\
 \end{longtable}
 
+\section{Options of the estimation}\label{sec:gfopts}
+
+These options follow arguments of the estimation function of \goldfish{} (\texttt{estimate()}) or the model formula.
+\begin{description}[style=nextline,nosep]
+  \item[\opt{transform(effect fn \ldots)}] Applies a function, \texttt{sqrt} or \texttt{log1p}, to the count of the named weighted effect (\opt{weightedinertia}, \opt{weightedrecip}, \opt{weightedindeg}, \opt{weightedoutdeg}); \goldfish{}'s \texttt{transformFun}. The value of the tie $v$ enters the statistic as $\sqrt{v}$ or $\log(1+v)$.
+  \item[\opt{tertiusagg(fn)}] The way \opt{tertius()} combines the covariate of the in-neighbours: \texttt{mean} (the default), \texttt{sum}, \texttt{max} or \texttt{min}; \goldfish{}'s \texttt{aggregateFun}. Not with \opt{tertiuswindow()}.
+  \item[\opt{fix(effect=value \ldots)}] Keeps the named coefficients at the given values and estimates the others; \goldfish{}'s \texttt{fixedParameters}. A fixed coefficient has no standard error; \texttt{e(fixed)} lists the fixed effects.
+  \item[\opt{scorefrom(\#)}, \opt{scoreto(\#)}] Events before the time \opt{scorefrom()} update the network but do not enter the likelihood; events after \opt{scoreto()} are left out; \goldfish{}'s \texttt{startTime} and \texttt{endTime}. \opt{scorefrom()} is not available with \opt{intercept}, \opt{opportunities()} or the coordination sub-model.
+  \item[\opt{controls(\#)}] Case-control sampling of the risk set of the choice sub-model (Section~\ref{sec:controls}).
+  \item[\opt{replacenets(netlist)}] Event networks of \opt{netterms()} whose values are new values of the dyad (Section~\ref{sec:replacenets}).
+\end{description}
+\showlog{nw_transform}
+\showlog{nw_fix}
+\showlog{nw_score}
+\showlog{nw_tertiusagg}
+The first listing fits \opt{weightedinertia} on the sum of the values and then on its square root. The second fixes the coefficient of \opt{recip} at 0.5; the table shows the fixed value without a standard error and the other coefficients are estimated given it. The third scores only the 509 events between day 3.8 and day 4.5; the earlier events still build the network. The last aggregates the level of the in-neighbours by their maximum instead of their mean.
+
 \section{Options of the data features}
 
 \begin{description}[style=nextline,nosep]
@@ -90,8 +112,8 @@ Option & C & R & K & Effect (Chapter~\ref{ch:effects})\\
 
 \texttt{nwdynam} stores in \texttt{e()}:
 \begin{description}[style=nextline,nosep]
-  \item[Scalars] \texttt{e(N)} the number of events; \texttt{e(nodes)} the number of actors; \texttt{e(ntimes)} the number of distinct time points; \texttt{e(ll)} the log likelihood at the maximum; \texttt{e(ncompchange)} the number of join and leave events (only with \opt{present()} or \opt{compchange()}).
-  \item[Macros] \texttt{e(cmd)} (\texttt{nwdynam}); \texttt{e(version)} the release that produced the results; \texttt{e(title)} and \texttt{e(header)}; \texttt{e(depvar)} the name of the event network; \texttt{e(submodel)}; \texttt{e(effects)} the effects fitted, in their fixed order; \texttt{e(ties)} \texttt{none} (all times distinct), \texttt{simultaneous} or \texttt{sequential}; \texttt{e(unidentified)} the effects without a usable standard error (empty when all are identified); \texttt{e(present)} and \texttt{e(compchange)} (with composition change); \texttt{e(fitid)} and \texttt{e(estat\_cmd)}, which tie the \texttt{estat} commands to the fit in memory.
+  \item[Scalars] \texttt{e(N)} the number of events; \texttt{e(nodes)} the number of actors; \texttt{e(ntimes)} the number of distinct time points; \texttt{e(ll)} the log likelihood at the maximum; \texttt{e(ncompchange)} the number of join and leave events (only with \opt{present()} or \opt{compchange()}); \texttt{e(controls)} the number of controls per event (only with \opt{controls()}).
+  \item[Macros] \texttt{e(cmd)} (\texttt{nwdynam}); \texttt{e(fixed)} the effects held at a fixed value (only with \opt{fix()}); \texttt{e(version)} the release that produced the results; \texttt{e(title)} and \texttt{e(header)}; \texttt{e(depvar)} the name of the event network; \texttt{e(submodel)}; \texttt{e(effects)} the effects fitted, in their fixed order; \texttt{e(ties)} \texttt{none} (all times distinct), \texttt{simultaneous} or \texttt{sequential}; \texttt{e(unidentified)} the effects without a usable standard error (empty when all are identified); \texttt{e(present)} and \texttt{e(compchange)} (with composition change); \texttt{e(fitid)} and \texttt{e(estat\_cmd)}, which tie the \texttt{estat} commands to the fit in memory.
   \item[Matrices] \texttt{e(b)} the coefficient vector (the columns are named after \texttt{e(effects)}); \texttt{e(V)} the variance--covariance matrix (the inverse of the observed information).
 \end{description}
 Section~\ref{sec:ex_ereturn} shows the output of \texttt{ereturn list}. The results of the \texttt{estat} commands are in \texttt{r()} (Chapter~\ref{ch:postest}).

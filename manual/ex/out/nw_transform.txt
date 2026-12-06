@@ -1,0 +1,31 @@
+. nwdynam mail, weightedinertia recip indeg
+------------------------------------------------------------
+Dynamic Network Actor Model - choice sub-model (MLE)
+Network: mail                          Actors: 154
+Events: 631                            Log likelihood: -2.35e+03
+Note: 3 events share a time point with an earlier event; events with equal
+times are simultaneous (as in goldfish).
+------------------------------------------------------------
+-----------------------------------------------------
+        mail | Coefficient  Std. err.      z    P>|z|
+-------------+---------------------------------------
+     inertia |   .4343532   .0509664     8.52   0.000
+       recip |   3.499102   .1203137    29.08   0.000
+       indeg |   .1305183   .0076684    17.02   0.000
+-----------------------------------------------------
+
+. nwdynam mail, weightedinertia recip indeg transform(weightedinertia sqrt)
+------------------------------------------------------------
+Dynamic Network Actor Model - choice sub-model (MLE)
+Network: mail                          Actors: 154
+Events: 631                            Log likelihood: -2.32e+03
+Note: 3 events share a time point with an earlier event; events with equal
+times are simultaneous (as in goldfish).
+------------------------------------------------------------
+-----------------------------------------------------
+        mail | Coefficient  Std. err.      z    P>|z|
+-------------+---------------------------------------
+     inertia |   1.116724   .0986919    11.32   0.000
+       recip |   3.108104   .1343431    23.14   0.000
+       indeg |   .1179024   .0080969    14.56   0.000
+-----------------------------------------------------

@@ -1,0 +1,62 @@
+\chapter{Interaction groups: DyNAM-i}\label{ch:groups}
+
+\texttt{nwdynami} fits the dynamic network actor model for face-to-face interactions (DyNAM-i;~\cite{hoffman2020}) that \goldfish{} offers as the model \texttt{DyNAMi}. The data are interactions between two actors with a start and an end time, for example the contacts recorded by badges. At every time the actors who interact with each other form a group; an actor who interacts with nobody is alone. The model describes how actors join and leave groups. In the \emph{rate} sub-model every actor has an exponential rate at which it joins a group (when it is alone) or leaves one (when it is in a group). In the \emph{choice} sub-model an actor who joins chooses among the existing groups, including the actors that are alone, with a multinomial logit on the characteristics of the group.
+
+\section{Data and syntax}
+
+The command works on the interactions in memory, one row per interaction: the two actors as numbers from 1 to the number of actors, and the start and end time with start before end.
+\begin{lstlisting}
+nwdynami , nodea(var) nodeb(var) start(var) end(var) submodel(rate|choice)
+           terms(string) [actors(framename) n(#) nointercept frame(name)
+           replace level(#)]
+\end{lstlisting}
+\begin{description}[style=nextline,nosep]
+  \item[\opt{nodea(var)}, \opt{nodeb(var)}] The actors of an interaction, integers from 1 to the number of actors (the largest number, unless \opt{n(\#)} gives it).
+  \item[\opt{start(var)}, \opt{end(var)}] The times of an interaction.
+  \item[\opt{submodel()}] \texttt{rate}: the model of all joining and leaving events, fitted as a Poisson regression with the length of the intervals between the events as exposure. \texttt{choice}: the model of the joining events and their candidate groups, fitted as a conditional logit over the candidate groups.
+  \item[\opt{terms(string)}] The effects, separated by \texttt{|}. Each effect is written \emph{kind} [\emph{variable} or \emph{network}] [\emph{subtype}] [\texttt{1}|\texttt{-1}] [\texttt{window(\#)}]. In the rate sub-model the number \texttt{1} makes an effect apply to joining and \texttt{-1} to leaving.
+  \item[\opt{actors(framename)}] A frame with one row per actor, in the order of the actor numbers, that holds the actor variables the effects use.
+  \item[\opt{nointercept}] (rate) leaves out the general intercept, which the rate sub-model otherwise contains.
+  \item[\opt{frame(name)}] Keeps the prepared events in a frame (type, time, actor, group, increment).
+\end{description}
+From the interactions the command builds the events of the model: an actor leaves a group, an actor joins a group, and the other changes of the groups that follow from these; it also records the earlier interactions between actors (the past-interaction network). Actors are put into groups as in \goldfish{}: an actor is placed in the group of its interaction partner with the lowest number when that number is lower than its own, so that the groups are the cliques of the interactions in the usual case. Changes that happen at the same time are processed in the order of the actor numbers, where \goldfish{} draws the order at random.
+
+\section{Effects}
+
+The statistics of the group effects are taken over the other members of the group of the actor (rate sub-model, leaving) or of the candidate group (choice sub-model); a group with no other member gives 0.
+\begin{longtable}{@{}p{3.6cm}p{11.2cm}@{}}
+\toprule
+Effect & Statistic and subtypes (the default first)\\
+\midrule\endhead
+\bottomrule\endfoot
+\texttt{intercept} & Rate: 1 when the actor is alone (joining) or in a group (leaving).\\
+\texttt{ego} \emph{var} & Rate: the value of the actor; \texttt{identity}, \texttt{squared}, \texttt{centered}, \texttt{normalized}.\\
+\texttt{diff} \emph{var} & The difference to the members; \texttt{averaged\_sum}, \texttt{mean}, \texttt{mean\_squared}, \texttt{min}, \texttt{min\_squared}, \texttt{max}, \texttt{max\_squared}.\\
+\texttt{sim} \emph{var} & Minus the difference; the subtypes of \texttt{diff}.\\
+\texttt{same} \emph{var} & Equal to the members; \texttt{proportion}, \texttt{count}, \texttt{presence}.\\
+\texttt{alter} \emph{var} & The values of the members; \texttt{mean}, \texttt{mean\_squared}, \texttt{mean\_centered}, \texttt{mean\_centered\_squared}, \texttt{mean\_normalized}, \texttt{min}, \texttt{max}, \texttt{range} and squared or centered versions of \texttt{min} and \texttt{max}.\\
+\texttt{tie} \emph{network} & The ties of the actor to the members in an \texttt{nwcommands} network with the same number of actors; \texttt{proportion}, \texttt{count}, \texttt{presence}, \texttt{min}, \texttt{mean}, \texttt{max}.\\
+\texttt{size} & The size of the group; \texttt{identity}, \texttt{squared}, \texttt{dummy} (more than two members).\\
+\texttt{egopop}, \texttt{egodeg} & Rate: the number of earlier interaction partners of the actor (degree in the past-interaction network); \texttt{normalized}, \texttt{identity}, \texttt{centered}.\\
+\texttt{alterpop}, \texttt{alterdeg} & The degrees of the members in the past-interaction network; \texttt{mean\_normalized}, \texttt{mean}, \texttt{mean\_centered}, \texttt{min}, \texttt{max}.\\
+\texttt{inertia} & Choice: the earlier interactions of the actor with the members; \texttt{proportion}, \texttt{count}, \texttt{presence}, \texttt{min}, \texttt{mean}, \texttt{max}.\\
+\texttt{dyad} & Choice: 1 when the candidate is a group of one actor.\\
+\end{longtable}
+\opt{window(\#)} limits the past-interaction network to the interactions that began less than \# time units before; it applies to \texttt{inertia}, \texttt{alterpop}, \texttt{alterdeg}, \texttt{egopop} and \texttt{egodeg}. The results are stored in \texttt{e(N\_events)}, \texttt{e(n\_actors)}, \texttt{e(n\_interactions)}, \texttt{e(ll)}, \texttt{e(k)}, \texttt{e(converged)}, \texttt{e(submodel)} and \texttt{e(terms)}, with the usual \texttt{e(b)} and \texttt{e(V)}.
+
+\section{An example}\label{sec:ex_groups}
+
+The interactions are made up: 8 actors, 519 interactions with random start times and durations, an age and a gender for every actor, so that no effect of the age or the gender is to be expected:
+\showlog{dy_data}
+The rate sub-model with the general intercept, an ego effect of the age (centred) for joining and the group size for leaving, and the choice sub-model with the same gender, the size of the group and the interactions of the last 30 time units:
+\showlog{dy_rate}
+\showlog{dy_choice}
+
+\section{Simulating groups: \texttt{nwdynamisim}}\label{sec:nwdynamisim}
+
+\begin{lstlisting}
+nwdynamisim , nsim(#) frame(name) [start(#) end(#) seed(#) replace]
+\end{lstlisting}
+\texttt{nwdynamisim} simulates the groups in which actors interact from the last \texttt{nwdynami, submodel(rate)} fit and the last \texttt{nwdynami, submodel(choice)} fit. Everybody is alone at the start. Each actor has the rate $\exp(x'\beta)$ of its rate model; an actor who is alone joins a group, an actor in a group leaves it. A joining actor chooses among the other existing groups with the probabilities of the choice model (its own group, one of the alternatives of the fitted choice model, is not drawn: a join always changes the group). The past interactions and their windows are updated by the simulated events. \opt{nsim(\#)} is the number of processes (1 to 10,000), \opt{start()} and \opt{end()} give the period (by default that of the fitted interactions), \opt{frame(name)} receives the joins and leaves (\texttt{rep}, \texttt{time}, \texttt{actor}, \texttt{kind}, \texttt{group}, \texttt{size}) and the frame \emph{name}\texttt{\_pairs} the interactions of pairs of actors (\texttt{rep}, \texttt{actor\_a}, \texttt{actor\_b}, \texttt{start}, \texttt{end}), which \texttt{nwdynami} reads again. It returns \texttt{r(nsim)}, \texttt{r(events)} and \texttt{r(pairs)}.
+\showlog{dy_sim}
+A fit of the simulated interactions recovers the coefficients of the rate sub-model and the size effect of the choice sub-model. The choice sub-model of the data includes the own group among the alternatives of every join, which the simulation never draws, so the other effects of the choice sub-model are only approximately recovered.

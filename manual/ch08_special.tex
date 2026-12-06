@@ -21,6 +21,12 @@ The option \texttt{dropvars} (core 3.39.0 or later) is needed when the data in m
 \end{itemize}
 Section~\ref{sec:ex_special} gives an example (with artificial changes).
 
+\section{Dyadic covariates that change over time}\label{sec:replacenets}
+
+An event network of \opt{netterms()} (Chapter~\ref{ch:netterms}) can hold a dyadic covariate that changes: the value of an event is then the new value of the dyad and not an increment of the tie. \opt{replacenets(netlist)} names the event networks whose values are read that way; without it the values are increments, as before. The statistic of a term such as \texttt{tie(net, weighted)} is the value that the dyad has at the time of the event (the last change before the event; changes at the time of an event are seen by later events only). In the example the second network \texttt{rating} has a value from 1 to 4 for every third email; it is first read as the new value of the dyad and then as increments:
+\showlog{nw_replace}
+\showlog{nw_replace_incr}
+
 \section{Composition change: actors who join or leave}\label{sec:composition}
 
 As in \goldfish{} (the node attribute \texttt{present}), actors may join or leave the network while the events happen. An actor who is \emph{absent} is not in the risk set: it cannot be a sender (in the rate sub-model it is left out of the hazard and of the normalisation), nor a receiver (in the choice sub-model it is not among the candidates), nor a member of a pair of the coordination sub-model. Its statistics are still computed, and its earlier ties still count for the degrees of the others.

@@ -1,0 +1,63 @@
+. nwdynam mail, submodel(rate) intercept indeg outdeg
+------------------------------------------------------------
+Dynamic Network Actor Model - rate sub-model, with intercept (MLE)
+Network: mail                          Actors: 154
+Events: 631                            Log likelihood:   -1.4359
+Note: 3 events share a time point with an earlier event; events with equal
+times are simultaneous (as in goldfish).
+------------------------------------------------------------
+-----------------------------------------------------
+        mail | Coefficient  Std. err.      z    P>|z|
+-------------+---------------------------------------
+   Intercept |   .3928353   .0566414     6.94   0.000
+       indeg |   .0137263   .0119912     1.14   0.252
+      outdeg |   .1857424   .0158219    11.74   0.000
+-----------------------------------------------------
+
+. estimates store ratefit
+
+. nwdynam mail, inertia recip indeg
+------------------------------------------------------------
+Dynamic Network Actor Model - choice sub-model (MLE)
+Network: mail                          Actors: 154
+Events: 631                            Log likelihood: -2.31e+03
+Note: 3 events share a time point with an earlier event; events with equal
+times are simultaneous (as in goldfish).
+------------------------------------------------------------
+-----------------------------------------------------
+        mail | Coefficient  Std. err.      z    P>|z|
+-------------+---------------------------------------
+     inertia |   1.764847   .1422701    12.40   0.000
+       recip |   2.922381   .1401073    20.86   0.000
+       indeg |   .1096229   .0083142    13.18   0.000
+-----------------------------------------------------
+
+. nwdynamsim, nsim(20) frame(sim) seed(1)
+Simulated 20 event processes of 631 events each (sender, receiver and time) in f
+> rame sim.
+
+. return list
+
+scalars:
+                  r(N) =  631
+               r(nsim) =  20
+
+macros:
+              r(frame) : "sim"
+
+. frame sim: summarize time
+
+    Variable |        Obs        Mean    Std. dev.       Min        Max
+-------------+---------------------------------------------------------
+        time |     12,620    4.305039     .541927   3.235408   5.325872
+
+. frame sim: list rep event sender receiver time in 1/4
+
+     +---------------------------------------------+
+     | rep   event   sender   receiver        time |
+     |---------------------------------------------|
+  1. |   1       1       95        101   3.2383241 |
+  2. |   1       2       12         26   3.2394324 |
+  3. |   1       3       77         91   3.2445438 |
+  4. |   1       4       61         19   3.2456634 |
+     +---------------------------------------------+

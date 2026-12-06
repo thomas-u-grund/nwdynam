@@ -58,6 +58,25 @@ By default the tie-based effects use tie \emph{presence}. \opt{weightedinertia},
 . nwdynam mail, weightedinertia inertiawindow(0.5)
 \end{lstlisting}
 
+\section{Total degree, decayed counts and recency}\label{sec:decay}
+
+\paragraph{Total degree.} \opt{totaldeg} adds one effect whose statistic is the \opt{indeg} statistic plus the \opt{outdeg} statistic of the actor: the number of distinct actors with a tie to or from the actor (the weighted effects sum the values of the ties instead; the windows of \opt{indegwindow()} and \opt{outdegwindow()} apply as for those effects). In the choice sub-model the actor is the candidate receiver, in the rate sub-model the sender. It is not available for two-mode networks or the coordination sub-model.
+\showlog{nw_totaldeg}
+
+\paragraph{Decayed counts.} \opt{inertiadecay(\#)}, \opt{recipdecay(\#)}, \opt{indegdecay(\#)} and \opt{outdegdecay(\#)} (choice sub-model) replace the 0/1 or distinct-actor counts by the sum over all earlier events of
+\[ v_e\,\exp\!\bigl(-\ln 2\,(t-t_e)/h\bigr), \]
+where $t$ is the time of the event that is explained, $t_e$ the time and $v_e$ the value of an earlier event of the kind and $h$ the half-life in the time units of the network: an event one half-life ago counts half as much as one that has just happened. The statistics use only the events of the network. They cannot be combined with a window. They are separate effects (the coefficients are named \texttt{decayinertia\_hl}\emph{h} and so on), so they can be combined with \opt{inertia} and the other effects. The same terms are available in \opt{netterms()} as \texttt{decayinertia()}, \texttt{decayrecip()}, \texttt{decayindeg()} and \texttt{decayoutdeg()}, each with the option \texttt{halflife(\#)}.
+\showlog{nw_decay}
+
+\paragraph{Recency.} \opt{recency(string)} adds statistics of the form $1/(t-t'+1)$, where $t'$ is the time of the last earlier event of a kind; the statistic is 0 when there is none. In the choice sub-model, \texttt{continue} uses the last event from the sender to the candidate, \texttt{sendreceiver} the last event the candidate sent and \texttt{receivereceiver} the last event the candidate received (the recency of the sender is the same for every candidate and has no effect in the choice sub-model). In the rate sub-model, \texttt{sendsender} uses the last event the sender sent and \texttt{receivesender} the last event the sender received; this is not available with \opt{intercept}. The coefficients are named \texttt{recencycontinue}, \texttt{recencysendreceiver}, \texttt{recencyreceivereceiver}, \texttt{recencysendsender} and \texttt{recencyreceivesender}. Events at the same time count as simultaneous, as everywhere in \nwdynam{}. These effects are not part of \goldfish{}; they are in the manner of the recency and memory statistics of the R package \texttt{remstats}. They were checked against conditional logit fits of statistics that were computed independently, not against that package.
+\showlog{nw_recency}
+\showlog{nw_recency_rate}
+
+\section{Case-control sampling}\label{sec:controls}
+
+For event logs with many actors, \opt{controls(\#)} replaces the full set of candidate receivers of every event by the realised receiver and \# other actors drawn at random without replacement, all with the same probability; the sender is never drawn. The likelihood of the sampled sets is that of a conditional logit and gives consistent estimates. They are less efficient than the estimates from the full risk set, and the standard errors are those of the sampled likelihood. With \opt{controls()} at least as large as the number of other actors the result is the full fit. \opt{seed()} makes the draw reproducible. The option is for the choice sub-model of one-mode networks and cannot be combined with \opt{opportunities()}; \texttt{e(controls)} holds \#. An actor who is absent (Section~\ref{sec:composition}) is dropped from the sampled set. The log likelihood is that of the sampled sets and cannot be compared with that of a full fit.
+\showlog{nw_controls}
+
 \section{The coordination sub-model}\label{sec:coordeffects}
 
 The statistics of the coordination sub-model are those of the choice sub-model (the model differs only in how the statistics are aggregated, Section~\ref{sec:coordmodel}). The effects available are \opt{inertia}, \opt{indeg}, \opt{trans}, \opt{four}, \opt{nodetrans}, \opt{same()}, \opt{diff()}, \opt{sim()}, \opt{alter()}, \opt{tertius()}, \opt{egoalterint()}, \opt{tie()} and the terms \texttt{tie}, \texttt{trans}, \texttt{four}, \texttt{mixedtrans} and \texttt{tertiusdiff} of \opt{netterms()}; also \opt{inertiawindow()}, \opt{indegwindow()}, \opt{tertiuswindow()}, \opt{weightedinertia} and \opt{weightedindeg}. Rejected are \opt{recip} and \opt{outdeg} (an undirected tie has no direction), \opt{cycle}, \opt{commonsender} and \opt{commonreceiver} (\goldfish{} registers no coordination version of them), \opt{ego()} (a rate effect), \opt{opportunities()}, \opt{recipwindow()}, \opt{outdegwindow()}, \opt{weightedrecip}, \opt{weightedoutdeg} and two-mode networks. Without effect options the default is \opt{inertia} and \opt{indeg}.

@@ -1,0 +1,67 @@
+. clear
+
+. set seed 12
+
+. set obs 90
+Number of observations (_N) was 0, now 90.
+
+. gen str3 from = "p" + string(ceil(runiform() * 6))
+
+. gen str3 to = "p" + string(ceil(runiform() * 6))
+
+. drop if from == to
+(19 observations deleted)
+
+. gen double t = runiform() * 100
+
+. sort t
+
+. replace t = _n + t / 1000
+(71 real changes made)
+
+. frame create people
+
+. frame people {
+.     set obs 6
+Number of observations (_N) was 0, now 6.
+.     gen str3 person = "p" + string(_n)
+.     gen byte dept = mod(_n, 2)
+. }
+
+. frame create moves
+
+. frame moves {
+.     set obs 2
+Number of observations (_N) was 0, now 2.
+.     gen str3 person = "p" + string(_n)
+.     gen double when = 40 * _n
+.     gen byte newdept = 1 - mod(_n, 2)
+. }
+
+. nwdynamprep, sender(from) receiver(to) time(t) name(team1) actors(people perso
+> n) changes(moves person when newdept dept)
+Network team1 is ready; use change(dept chg_dept) in nwdynam for the covariates 
+> that change.
+
+. return list
+
+macros:
+               r(name) : "team1"
+             r(change) : "dept chg_dept"
+               r(vars) : "dept"
+
+. local ch `r(change)'
+
+. nwdynam team1, inertia recip same(dept) change(`ch')
+------------------------------------------------------------
+Dynamic Network Actor Model - choice sub-model (MLE)
+Network: team1                         Actors: 6
+Events: 71                             Log likelihood: -112.0304
+------------------------------------------------------------
+-----------------------------------------------------
+       team1 | Coefficient  Std. err.      z    P>|z|
+-------------+---------------------------------------
+     inertia |   .6041308   .3042235     1.99   0.047
+       recip |  -.0305361   .2963567    -0.10   0.918
+        same |   .0606133   .2573465     0.24   0.814
+-----------------------------------------------------

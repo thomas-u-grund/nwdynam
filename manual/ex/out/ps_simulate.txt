@@ -1,0 +1,39 @@
+. nwdynam mail, inertia recip indeg
+------------------------------------------------------------
+Dynamic Network Actor Model - choice sub-model (MLE)
+Network: mail                          Actors: 154
+Events: 631                            Log likelihood: -2.31e+03
+Note: 3 events share a time point with an earlier event; events with equal
+times are simultaneous (as in goldfish).
+------------------------------------------------------------
+-----------------------------------------------------
+        mail | Coefficient  Std. err.      z    P>|z|
+-------------+---------------------------------------
+     inertia |   1.764847   .1422701    12.40   0.000
+       recip |   2.922381   .1401073    20.86   0.000
+       indeg |   .1096229   .0083142    13.18   0.000
+-----------------------------------------------------
+
+. estat simulate, nsim(2) frame(simchoice) seed(1)
+       1   2   3   4
+    +-----------------+
+  1 |  1   2   3   4  |
+    +-----------------+
+       1   2
+    +---------+
+  1 |  5   6  |
+    +---------+
+Simulated 2 replications of the receivers of the events of the fit; frame simcho
+> ice: rep, event, sender, receiver, time, ll_rep.
+
+. frame simchoice: list rep event sender receiver time in 1/5
+
+     +---------------------------------------------+
+     | rep   event   sender   receiver        time |
+     |---------------------------------------------|
+  1. |   1       1       61         77    3.235255 |
+  2. |   1       2       61        102    3.235822 |
+  3. |   1       3        9         74   3.2556601 |
+  4. |   1       4        9         46   3.2572801 |
+  5. |   1       5        9         14   3.2579629 |
+     +---------------------------------------------+

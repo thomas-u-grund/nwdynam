@@ -1,0 +1,18 @@
+. estat gof, nsim(100) seed(1)
+
+Goodness of fit of the choice model: the observed sequence against 100 simulated
+>  ones (receivers given senders and times)
+--------------------------------------------------------------------------
+   statistic |    observed   simulated          sd P(sim>=obs) P(sim<=obs)
+-------------+------------------------------------------------------------
+ reciprocity |      0.3962      0.2576      0.0275      0.0099      1.0000
+  repetition |      0.4073      0.2597      0.0197      0.0099      1.0000
+  transitive |      0.1965      0.0546      0.0153      0.0099      1.0000
+      cyclic |      0.1078      0.0292      0.0135      0.0099      1.0000
+ indegree_sd |      6.8788      3.3819      0.2408      0.0099      1.0000
+--------------------------------------------------------------------------
+reciprocity, repetition, transitive, cyclic: the share of events whose reverse
+dyad, own dyad, a transitive or a cyclic two-path occurred earlier;
+indegree_sd: the standard deviation of the number of events received per
+actor. A small P value in one tail means the model does not reproduce the
+statistic.

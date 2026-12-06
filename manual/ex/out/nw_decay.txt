@@ -1,0 +1,16 @@
+. nwdynam mail, inertia recip inertiadecay(1) indegdecay(1)
+------------------------------------------------------------
+Dynamic Network Actor Model - choice sub-model (MLE)
+Network: mail                          Actors: 154
+Events: 631                            Log likelihood: -2.28e+03
+Note: 3 events share a time point with an earlier event; events with equal
+times are simultaneous (as in goldfish).
+------------------------------------------------------------
+---------------------------------------------------------
+            mail | Coefficient  Std. err.      z    P>|z|
+-----------------+---------------------------------------
+         inertia |   1.487587   .1786587     8.33   0.000
+           recip |   2.941942   .1404293    20.95   0.000
+  decayindeg_hl1 |   .1104413   .0072569    15.22   0.000
+decayinertia_hl1 |    .131849   .0855229     1.54   0.123
+---------------------------------------------------------

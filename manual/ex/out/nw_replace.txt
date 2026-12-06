@@ -1,0 +1,18 @@
+. quietly {
+
+. nwdynam mail, inertia recip netterms(tie(rating, weighted)) replacenets(rating
+> )
+------------------------------------------------------------
+Dynamic Network Actor Model - choice sub-model (MLE)
+Network: mail                          Actors: 154
+Events: 631                            Log likelihood: -2.37e+03
+Note: 3 events share a time point with an earlier event; events with equal
+times are simultaneous (as in goldfish).
+------------------------------------------------------------
+-------------------------------------------------------
+          mail | Coefficient  Std. err.      z    P>|z|
+---------------+---------------------------------------
+       inertia |   2.563404   .1435073    17.86   0.000
+         recip |   2.668154   .1457427    18.31   0.000
+tie_rating_wgt |  -.1732693   .0528883    -3.28   0.001
+-------------------------------------------------------

@@ -1,0 +1,41 @@
+. * the share of repeated pairs among the events, observed and simulated
+. nwdynam mail, inertia recip indeg
+------------------------------------------------------------
+Dynamic Network Actor Model - choice sub-model (MLE)
+Network: mail                          Actors: 154
+Events: 631                            Log likelihood: -2.31e+03
+Note: 3 events share a time point with an earlier event; events with equal
+times are simultaneous (as in goldfish).
+------------------------------------------------------------
+-----------------------------------------------------
+        mail | Coefficient  Std. err.      z    P>|z|
+-------------+---------------------------------------
+     inertia |   1.764847   .1422701    12.40   0.000
+       recip |   2.922381   .1401073    20.86   0.000
+       indeg |   .1096229   .0083142    13.18   0.000
+-----------------------------------------------------
+
+. estat eventlik, frame(evl)
+
+Log likelihood of every event (goldfish: returnIntervalLogL), submodel choice
+  Events: 631   sum: -2307.397084   mean:  -3.65673   min:  -7.55582   max:  -0.
+> 26741
+Table of the events in frame evl: event, origevent, time, sender, receiver, ll.
+
+. frame evl {
+.     bysort sender receiver (event): gen byte repeated = _n > 1
+.     summarize repeated
+
+    Variable |        Obs        Mean    Std. dev.       Min        Max
+-------------+---------------------------------------------------------
+    repeated |        631      .40729    .4917195          0          1
+. }
+
+. frame sim {
+.     bysort rep sender receiver (event): gen byte repeated = _n > 1
+.     summarize repeated
+
+    Variable |        Obs        Mean    Std. dev.       Min        Max
+-------------+---------------------------------------------------------
+    repeated |     12,620    .1835975    .3871709          0          1
+. }

@@ -53,3 +53,29 @@ The covariates of a two-mode network are one value per actor of the \emph{combin
 \section{Composition change, changing covariates, opportunities}
 
 Three further features need data of their own, each declared as an event network or as a variable: covariates that change over time (option \opt{change()}), actors who join or leave (options \opt{present()} and \opt{compchange()}) and a per-event restriction of the candidates (options \opt{opportunities()} and \opt{oppframe()}). They are described in Chapter~\ref{ch:special}.
+
+\section{Preparing the data in one step: \texttt{nwdynamprep}}\label{sec:prep}
+
+\begin{lstlisting}
+nwdynamprep , sender(var) receiver(var) time(var) name(name)
+              [value(var) undirected actors(frame idvar) changes(specs)]
+\end{lstlisting}
+\texttt{nwdynamprep} does in one step what an analysis needs before \texttt{nwdynam}: it declares the events in memory (one row per event) as an event network with \texttt{nwset ..., eventtime()}, adds actor covariates from a second table, and turns tables of covariate changes into event networks for \opt{change()}. It is the counterpart of \goldfish{}'s \texttt{defineNodes}, \texttt{linkEvents} and \texttt{defineDependentEvents}. Like \texttt{nwset} it replaces the dataset in memory by the node dataset, and the networks it makes must not exist yet (\texttt{nwclear}).
+\begin{description}[style=nextline,nosep]
+  \item[\opt{sender(var)}, \opt{receiver(var)}, \opt{time(var)}] The variables of the event table; \opt{value(var)} is the value of the event (Section~\ref{sec:values}) and \opt{undirected} declares undirected events. \opt{name()} is the name of the event network.
+  \item[\opt{actors(frame idvar)}] A frame with one row per actor: \emph{idvar} holds the actor names (as in the sender and receiver variables) and the other variables of the frame become covariates of the actors in memory.
+  \item[\opt{changes(specs)}] One or more specifications \emph{frame actorvar timevar valuevar variablename}, separated by \texttt{|}: the frame holds the new values of the covariate \emph{variablename} of an actor at a time. For each specification the event network \texttt{chg\_}\emph{variablename} is made (in a frame called \texttt{nwdp\_chg\_}\emph{variablename}, which stays).
+\end{description}
+It returns \texttt{r(name)}, \texttt{r(vars)} (the covariates added) and \texttt{r(change)}, the pairs of covariate and change network that are the argument of \opt{change()}. The example has six actors in two departments, 71 events and two moves of actors between the departments; the departments are covariates and \texttt{r(change)} carries the moves into the fit:
+\showlog{np_prep}
+
+\section{Several event sequences: \texttt{nwdynampool}}\label{sec:pool}
+
+\begin{lstlisting}
+nwdynampool seqvar , sender(var) receiver(var) time(var) [value(var) gap(#)
+                     frame(name) replace]
+\end{lstlisting}
+\texttt{nwdynampool} lets one set of effects be estimated from several independent event sequences, for example the emails of several teams. The data in memory have one row per event with the sequence in \emph{seqvar}, the actors in \opt{sender()} and \opt{receiver()} (numbers or strings, unique within a sequence) and the time. Every sequence has its own actors and its own clock. The command puts the sequences one after the other on a common time axis (each sequence keeps its own time differences; a sequence begins \opt{gap()} time units, by default 1, after the previous one has ended) and numbers the actors of all sequences 1, 2, \ldots. It makes three frames: \emph{frame}, the events (\texttt{sender}, \texttt{receiver}, \texttt{time}, \texttt{seq} and the value variable, if given); \emph{frame}\texttt{\_comp}, the joins and leaves of the actors (every actor is absent from the start, present from the first event of its sequence and absent after its last); and \emph{frame}\texttt{\_actors}, which actor number is which actor of which sequence (to merge actor variables). The events and the changes are declared with \texttt{nwset} and the fit uses the composition-change option (Section~\ref{sec:composition}): the actors who are absent are not in the risk set, so the likelihood is the sum of the likelihoods of the sequences with common parameters.
+\showlog{np_pool}
+Actor variables for \opt{same()}, \opt{diff()} and the other covariate effects are given for the actors of the pooled network, matched by actor number; build them from the frame \emph{frame}\texttt{\_actors}. With \texttt{submodel(rate)} and \opt{intercept} the waiting time to the first event of a sequence includes the gap; use a small \opt{gap()}, smaller than the time units of interest, in that case.
+

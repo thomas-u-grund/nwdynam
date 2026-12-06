@@ -1,6 +1,6 @@
 \chapter{Postestimation}\label{ch:postest}
 
-After \texttt{nwdynam}, five \texttt{estat} commands work for every sub-model, and two plots work for the sub-models they are made for. They offer what \goldfish{} offers after estimation, with the same definitions and defaults: the log likelihood of every event (\texttt{returnIntervalLogL}), the model probabilities of the events (\texttt{returnEventProbabilities}), \texttt{logLik}, \texttt{AIC} and \texttt{BIC}, \texttt{examineOutliers} and \texttt{examineChangepoints}. \goldfish{} has no goodness-of-fit or simulation function, and \nwdynam{} adds none; the two plots \texttt{estat choiceplot} and \texttt{estat rateplot} (Section~\ref{sec:resultplots}) are extensions that show how well the fitted model describes whom the actors choose and who acts. The commands are evaluated at the coefficients in \texttt{e(b)} by the same native code as the fit.
+After \texttt{nwdynam}, five \texttt{estat} commands work for every sub-model, and two plots work for the sub-models they are made for. They offer what \goldfish{} offers after estimation, with the same definitions and defaults: the log likelihood of every event (\texttt{returnIntervalLogL}), the model probabilities of the events (\texttt{returnEventProbabilities}), \texttt{logLik}, \texttt{AIC} and \texttt{BIC}, \texttt{examineOutliers} and \texttt{examineChangepoints}. \goldfish{} has no goodness-of-fit or simulation function; \nwdynam{} adds \texttt{estat simulate}, \texttt{estat gof} and \texttt{estat residuals} for the choice sub-model (Sections~\ref{sec:estatsim}--\ref{sec:residuals}), and the two plots \texttt{estat choiceplot} and \texttt{estat rateplot} (Section~\ref{sec:resultplots}) are extensions that show how well the fitted model describes whom the actors choose and who acts. The commands are evaluated at the coefficients in \texttt{e(b)} by the same native code as the fit.
 
 The data of the fit is kept in memory after \texttt{nwdynam}. It is replaced by the next fit and gone after \texttt{clear all}, and the commands stop with return code 498 when the estimation results on screen are not those of the fit in memory (for example after \texttt{estimates restore} of an earlier fit; the message is shown in Section~\ref{sec:limits_estat}). Standard Stata postestimation (\texttt{estimates}, \texttt{lrtest}, \texttt{test}, \texttt{lincom}) works on the usual \texttt{e(b)} and \texttt{e(V)}.
 
@@ -16,6 +16,9 @@ estat choiceplot [, topk(numlist) maxrank(#) frame(name) replace noplot name(nam
                    saving(file) export(file[, opts]) maxrows(#) twoway_options]
 estat rateplot   [, over(actor|time) periods(#) topactors(#) label(#) frame(name) replace noplot
                    name(name) saving(file) export(file[, opts]) maxrows(#) twoway_options]
+estat simulate   , nsim(#) frame(name) [seed(#) replace]
+estat gof        [, nsim(#) seed(#)]
+estat residuals  , frame(name) [replace window(#)]
 \end{lstlisting}
 The option \opt{frame(name)} stores the table in a new frame and \opt{replace} overwrites an existing frame. The graph options of the four plots are described together in Section~\ref{sec:graphopts}. All examples of this chapter are in Section~\ref{sec:ex_post}.
 
@@ -115,6 +118,22 @@ estat outliers, window(50) plot name(ol) export(fig/outliers.pdf)
 estat choiceplot, topk(1 3 5 10) title("") saving(choice) export(choice.png, width(900))
 graph display choiceplot
 \end{lstlisting}
+
+\section{Simulating the receivers: \texttt{estat simulate}}\label{sec:estatsim}
+
+\texttt{estat simulate} draws, for every event of the fit, a receiver from the probabilities of the fitted choice model at \texttt{e(b)}, given the sender, the time and the network built by the earlier \emph{simulated} events. \opt{nsim(\#)} is the number of replications and \opt{frame(name)} receives one row per replication and event: \texttt{rep}, \texttt{event}, \texttt{sender}, \texttt{receiver}, \texttt{time} and \texttt{ll\_rep}, the log probability of the simulated sequence of receivers. The log probability of a simulated sequence equals the log likelihood that the same model evaluates for that sequence. Whole event processes, with the senders and the waiting times, are simulated by \texttt{nwdynamsim} (Chapter~\ref{ch:simulation}).
+\showlog{ps_simulate}
+
+\section{Goodness of fit: \texttt{estat gof}}\label{sec:gof}
+
+\texttt{estat gof} simulates \opt{nsim(\#)} sequences (default 200) as \texttt{estat simulate} does and compares five statistics of the observed sequence with their simulated distribution: the share of the events whose reverse dyad has occurred earlier (reciprocity), whose own dyad has (repetition), and for which a transitive or a cyclic two-path of earlier events exists, and the standard deviation of the number of events received per actor. For each statistic it reports the observed value, the simulated mean and standard deviation and the two one-sided proportions of the simulated values that are at least and at most the observed one (counting the observed sequence). A small value in one tail means that the fitted model does not reproduce that feature; the check is conditional on the senders and the times. The table is stored in \texttt{r(gof)}.
+\showlog{ps_gof}
+The three effects of this model do not reproduce the reciprocity, the repetition or the closure of the emails: the observed shares are well above the simulated ones.
+
+\section{Residuals: \texttt{estat residuals}}\label{sec:residuals}
+
+\texttt{estat residuals} stores for every event the log probability of the observed receiver (of the sender in the rate sub-model without an intercept), \texttt{ll}, its expectation \texttt{expll} and standard deviation \texttt{sdll} under the fitted model over all candidates, and the standardised residual $\mathtt{resid}=(\mathtt{ll}-\mathtt{expll})/\mathtt{sdll}$ in the frame of \opt{frame()}. For a model that fits, the residuals have a mean near 0 and a standard deviation near 1. With \opt{window(\#)} the frame also holds the sum of the residuals over consecutive windows of \# events divided by the square root of their number (\texttt{window} and \texttt{wresid}), which shows stretches of the log where the model fits badly. The mean and the standard deviation are returned.
+\showlog{ps_residuals}
 
 \section{How the postestimation tools were checked}
 

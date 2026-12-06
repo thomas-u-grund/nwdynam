@@ -1,0 +1,44 @@
+. clear
+
+. set seed 5
+
+. set obs 150
+Number of observations (_N) was 0, now 150.
+
+. gen team = ceil(_n / 50)
+
+. gen long from = ceil(runiform() * 5)
+
+. gen long to = ceil(runiform() * 5)
+
+. drop if from == to
+(34 observations deleted)
+
+. bysort team: gen double t = _n + runiform() / 2
+
+. nwdynampool team, sender(from) receiver(to) time(t) frame(pp) replace
+Pooled 3 sequences: 116 events
+  Frames pp (events: sender, receiver, time, seq), pp_comp (joins and leaves:
+  actor, actor2, joined, time) and pp_actors (actor, seqno, origid). Declare
+  the events and the changes with nwset and fit with nwdynam net, ...
+  compchange(changenet).
+
+. frame pp: nwset sender receiver, eventtime(time) directed name(pooled) dropvar
+> s
+
+. frame pp_comp: nwset actor actor2 joined, eventtime(time) selfloop name(chg) d
+> ropvars
+
+. nwdynam pooled, submodel(choice) inertia recip compchange(chg)
+------------------------------------------------------------
+Dynamic Network Actor Model - choice sub-model (MLE)
+Network: pooled                        Actors: 15
+Events: 116                            Log likelihood: -159.3862
+Composition change: 45 join/leave events (chg).
+------------------------------------------------------------
+-----------------------------------------------------
+      pooled | Coefficient  Std. err.      z    P>|z|
+-------------+---------------------------------------
+     inertia |   .0993961   .2512078     0.40   0.692
+       recip |  -.3819462   .2478888    -1.54   0.123
+-----------------------------------------------------

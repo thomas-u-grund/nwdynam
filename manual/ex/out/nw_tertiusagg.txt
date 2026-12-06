@@ -1,0 +1,24 @@
+. nwload mail, xvars
+
+. gen long row = _n
+
+. gen label = _nwnode
+
+. quietly merge m:1 label using `actors', keep(master match) nogenerate
+
+. sort row
+
+. nwdynam mail, inertia tertius(level) tertiusagg(max)
+------------------------------------------------------------
+Dynamic Network Actor Model - choice sub-model (MLE)
+Network: mail                          Actors: 154
+Events: 631                            Log likelihood: -2.42e+03
+Note: 3 events share a time point with an earlier event; events with equal
+times are simultaneous (as in goldfish).
+------------------------------------------------------------
+-----------------------------------------------------
+        mail | Coefficient  Std. err.      z    P>|z|
+-------------+---------------------------------------
+     inertia |   3.103468   .0961806    32.27   0.000
+     tertius |   .4824356   .0303038    15.92   0.000
+-----------------------------------------------------

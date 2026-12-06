@@ -1,0 +1,14 @@
+. nwdynam mail, submodel(rate) indeg recency(sendsender)
+------------------------------------------------------------
+Dynamic Network Actor Model - rate sub-model, no intercept (MLE)
+Network: mail                          Actors: 154
+Events: 631                            Log likelihood: -2.87e+03
+Note: 3 events share a time point with an earlier event; events with equal
+times are simultaneous (as in goldfish).
+------------------------------------------------------------
+----------------------------------------------------------
+             mail | Coefficient  Std. err.      z    P>|z|
+------------------+---------------------------------------
+            indeg |   .0480486   .0102672     4.68   0.000
+recencysendsender |   2.555208   .1306899    19.55   0.000
+----------------------------------------------------------

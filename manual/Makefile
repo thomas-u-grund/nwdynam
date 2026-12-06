@@ -21,7 +21,7 @@ compare:
 	python3 build_compare.py
 
 examples:
-	./run_examples.sh ex01_first ex02_effects ex03_special ex04_post ex05_submodels ex06_opp ex07_limits
+	./run_examples.sh ex01_first ex02_effects ex03_special ex04_post ex05_submodels ex06_opp ex07_limits ex08_new
 
 check:
 	python3 check_layout.py

@@ -30,8 +30,8 @@
 \newcommand{\showlogpart}[3]{\lstinputlisting[firstline=#2,lastline=#3]{ex/out/#1.txt}}
 \newcommand{\inc}[1]{\typeout{>>>#1}\input{#1}}
 \input{gen_compare_nums.tex}
-\newcommand{\manualseries}{1.11}
-% The manual is labelled by the minor series (valid for 1.11.x): change \manualseries only for a new minor or major release whose documented behaviour changed.
+\newcommand{\manualseries}{1.12}
+% The manual is labelled by the minor series (valid for 1.12.x): change \manualseries only for a new minor or major release whose documented behaviour changed.
 \newcommand{\pkgversion}{1.12.0}
 \newcommand{\pkgdate}{6 December 2026}
 % Exact version and date of the release that produced the listings (tools/set_version.py does not touch this file; change by hand and rerun the examples).
@@ -70,6 +70,8 @@
 \inc{ch11_validation}
 \inc{ch12_limits}
 \inc{ch13_technical}
+\inc{ch14_simulation}
+\inc{ch15_groups}
 \appendix
 \inc{app_translation}
 \bibliographystyle{plain}
@@ -77,6 +79,7 @@
 \bibitem{stadtfeld2017b} Stadtfeld, C., Block, P. (2017). Interactions, actors, and time: Dynamic network actor models for relational events. \emph{Sociological Science} 4, 318--352. \url{https://doi.org/10.15195/v4.a14}
 \bibitem{stadtfeld2017h} Stadtfeld, C., Hollway, J., Block, P. (2017). Dynamic network actor models: Investigating coordination ties through time. \emph{Sociological Methodology} 47(1), 1--40.
 \bibitem{goldfish} Hollway, J., Stadtfeld, C., Hoffman, M., Uzaheta, A. and contributors. \emph{goldfish: Statistical Network Models for Dynamic Network Data}. R package. \url{https://cran.r-project.org/package=goldfish} (compared with version \gfver).
+\bibitem{hoffman2020} Hoffman, M., Block, P., Elmer, T., Stadtfeld, C. (2020). A model for the dynamics of face-to-face interactions in social groups. \emph{Network Science} 8(S1), S4--S25.
 \bibitem{killick2014} Killick, R., Eckley, I.A. (2014). changepoint: An R package for changepoint analysis. \emph{Journal of Statistical Software} 58(3), 1--19.
 \bibitem{butts2008} Butts, C.T. (2008). A relational event framework for social action. \emph{Sociological Methodology} 38, 155--200.
 \bibitem{michalski2020} Michalski, R. (2020). Manufacturing company email metadata and corporate hierarchy. Harvard Dataverse, V2. \url{https://doi.org/10.7910/DVN/6Z3CGX}. Released under CC0 1.0.

@@ -1,0 +1,27 @@
+\chapter{Simulation}\label{ch:simulation}
+
+Fitted models can generate data. \texttt{nwdynamsim} simulates whole event processes from a fitted rate model and a fitted choice model; \texttt{estat simulate} and \texttt{estat gof} (Chapter~\ref{ch:postest}) simulate the receivers of the observed events from the choice model alone.
+
+\section{The command \texttt{nwdynamsim}}\label{sec:nwdynamsim}
+
+\begin{lstlisting}
+nwdynamsim , nsim(#) frame(name) [seed(#) step(#) ratepar(matname)
+                                  choicepar(matname) replace]
+\end{lstlisting}
+\texttt{nwdynamsim} simulates the complete event process of a network: the waiting time to each next event, its sender and its receiver. It uses the last \texttt{nwdynam, submodel(rate) intercept} fit and the last \texttt{nwdynam, submodel(choice)} fit, which must be on the same network (error 198 otherwise; error 301 when one of them is missing). Each event waits an exponential time with the total rate of all actors; the sender is drawn in proportion to the rates of the actors, and the receiver from the choice probabilities of that sender, all in the network that the simulated events have produced so far. The process starts at the time of the first observed event and has as many events as the fitted network.
+\begin{description}[style=nextline,nosep]
+  \item[\opt{nsim(\#)}] The number of simulated processes, 1 to 100,000.
+  \item[\opt{frame(name)}] The frame that receives one row per simulated event: \texttt{rep}, \texttt{event}, \texttt{sender}, \texttt{receiver} (actor numbers) and \texttt{time}. \opt{replace} overwrites an existing frame.
+  \item[\opt{seed(\#)}] The random-number seed.
+  \item[\opt{ratepar(matname)}, \opt{choicepar(matname)}] Row vectors of parameters to simulate from instead of the estimates, in the order of the fit.
+  \item[\opt{step(\#)}] The step of the statistics that change continuously (see below); the default is a twentieth of the mean time between the observed events.
+\end{description}
+The windows of the fits, the changes of covariates and of the composition (\opt{change()}, \opt{present()}, \opt{compchange()}), the terms of \opt{netterms()} and the opportunities (\opt{opportunities()}: the receiver of the $k$th simulated event is drawn from the list of the $k$th observed event; from all other actors when that list has no one but the sender) are respected. Where the rates change at a known time (a tie leaves a window, a covariate changes, an actor joins or leaves, an event of another network happens) the waiting time is drawn again from that time. The recency and the decay effects (Section~\ref{sec:decay}) change continuously; they are held constant over steps of \opt{step()} time units, so a simulation with such terms is an approximation that improves as the step gets shorter. The command returns \texttt{r(nsim)}, \texttt{r(N)} (the number of events of a process) and \texttt{r(frame)}.
+
+\section{An example}\label{sec:ex_sim}
+
+The rate model with an intercept and the choice model are fitted to the emails of the first five days, and 20 processes are simulated:
+\showlog{sm_process}
+Every simulated process has the 631 events of the data. To compare the processes with the data, the share of the events that repeat an earlier pair, observed and simulated:
+\showlog{sm_check}
+In the data 41 per cent of the events repeat an earlier pair, in the simulated processes 18 per cent: the simulated processes repeat pairs much less often than the data: the three effects of the choice model do not reproduce all of the repetition. Whether a model reproduces such features is the question of \texttt{estat gof} (Section~\ref{sec:gof}).
