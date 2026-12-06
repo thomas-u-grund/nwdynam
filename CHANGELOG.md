@@ -5,6 +5,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [1.12.0] - 2026-12-06
 
+Requires core 3.39.0 or later (was 3.36.0): `nwdynamprep` calls `nwset ... dropvars`, which the core has since 3.39.0.
+
 New commands, effects and options for event, interaction and simulation models. The estimates, variance matrices and log likelihoods of every call that ran in 1.11.3 are unchanged (21 fits compared digit by digit).
 
 ### Results that change
