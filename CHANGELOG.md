@@ -3,7 +3,12 @@
 All notable changes to nwdynam are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project uses [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.12.0] - 2026-12-06
+
+New commands, effects and options for event, interaction and simulation models. The estimates, variance matrices and log likelihoods of every call that ran in 1.11.3 are unchanged (21 fits compared digit by digit).
+
+### Results that change
+None. The only change in behaviour of an existing call is that `same()` now accepts a string variable (it was refused before).
 
 ### Added
 - **`totaldeg`** (choice and rate sub-models): total degree of the candidate receiver or of the sender, the `indeg` and the `outdeg` statistic added.
