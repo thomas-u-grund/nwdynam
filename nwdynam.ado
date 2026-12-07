@@ -1364,9 +1364,12 @@ program nwdynam, eclass
 	// effects that are not identified: no standard error, a zero variance (flat likelihood) or an enormous standard
 	// error (separation, collinear effects)
 	local __nwdynam_bad ""
-	local __nwdynam_k = colsof(e(b))
+	// `: colsof e()' and copies of e() matrices: under a caller of version 15 or older, colsof(e(b)) and el(e(V),..) stop with r(509)
+	tempname __nwdynam_eV
+	matrix `__nwdynam_eV' = e(V)
+	local __nwdynam_k : colsof e(b)
 	forvalues __nwdynam_j = 1/`__nwdynam_k' {
-		local __nwdynam_v = el(e(V), `__nwdynam_j', `__nwdynam_j')
+		local __nwdynam_v = el(`__nwdynam_eV', `__nwdynam_j', `__nwdynam_j')
 		local __nwdynam_wj : word `__nwdynam_j' of `__nwdynam_collabs'
 		local __nwdynam_wfx : list posof "`__nwdynam_wj'" in __nwdynam_fixnames
 		if `__nwdynam_wfx' > 0 {

@@ -203,7 +203,7 @@ program define nwdynami, eclass
 	ereturn scalar N_events = `nev'
 	ereturn scalar n_actors = `n'
 	ereturn scalar n_interactions = _N
-	ereturn scalar k = colsof(e(b))
+	ereturn scalar k = `: colsof e(b)'   // `: colsof e()' and copies of e() matrices: under a caller of version 15 or older, colsof(e(b)) and el(e(V),..) stop with r(509)
 	ereturn scalar df_m = `ndf'
 	ereturn scalar converged = `conv'
 	if "`submodel'" == "rate" ereturn scalar N_dep = `__nwi_ndep'

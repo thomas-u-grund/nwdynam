@@ -135,7 +135,7 @@ program define nwdynam_estat_ic, rclass
 	capture frame change `fr'
 	// goldfish: nobs = nEvents = every record of the preprocessing, in the rate model with intercept also its right-censored intervals
 	local N = `__nwdynam_nrec'
-	local df = colsof(e(b))
+	local df : colsof e(b)   // `: colsof e()' and copies of e() matrices: under a caller of version 15 or older, colsof(e(b)) and el(e(V),..) stop with r(509)
 	local ll = e(ll)
 	local aic = -2 * `ll' + 2 * `df'
 	local bic = -2 * `ll' + ln(`N') * `df'

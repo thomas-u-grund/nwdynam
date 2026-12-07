@@ -3,6 +3,12 @@
 All notable changes to nwdynam are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- `nwdynam` stopped with "matrix operators that return matrices not allowed in this context" (r(509)) after the estimation when the calling do-file had set `version 15` or older; `nwdynami` and `estat ic` had the same fault. They now run under any version.
+
 ## [1.12.0] - 2026-12-06
 
 Requires core 3.39.0 or later (was 3.36.0): `nwdynamprep` calls `nwset ... dropvars`, which the core has since 3.39.0.

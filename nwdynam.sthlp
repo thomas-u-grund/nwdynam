@@ -959,6 +959,18 @@ Thomas U. Grund, RWTH Aachen University{break}
 {browse "https://github.com/thomas-u-grund/nwdynam"}
 
 
+{* try-it-first: begin}{...}
+{title:Try it first}
+
+{pstd}
+A short exercise in the browser introduces the idea before the command
+(about five minutes, no Stata needed). The last step of the exercise runs the same network in Stata:{p_end}
+{p 8 10 2}{browse "https://nwcommands.org/play/dynam-choices/":Who acts, and whom do they choose?}:
+After 40 messages, who writes next, and to whom?
+Then read {browse "https://nwcommands.org/nwdynam/tutorial-1-first-dynam/":nwdynam Tutorial 1: A first DyNAM}.{p_end}
+
+{* try-it-first: end}{...}
+
 {title:Also see}
 
 {p 4 14 2}Help: {help nwdynam_estat}, {help nwset}, {help nwattime}, {help nwrem}, {help nwergm}, {help nwsaom}{p_end}
