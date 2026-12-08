@@ -5,6 +5,10 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.12.1] - 2026-12-08
+
+Rebuilt for nwcommands 3.52.0; requires core 3.52.0 or later. The estimates of every call are unchanged.
+
 ### Fixed
 
 - `nwdynam` stopped with "matrix operators that return matrices not allowed in this context" (r(509)) after the estimation when the calling do-file had set `version 15` or older; `nwdynami` and `estat ic` had the same fault. They now run under any version.

@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.12.0  06dec2026 author: Thomas Grund}{...}
+{* *! version 1.12.1  08dec2026 author: Thomas Grund}{...}
 {marker topic}
 {helpb nwtopical##models:Statistical models (separate packages)}
 
@@ -976,4 +976,4 @@ Then read {browse "https://nwcommands.org/nwdynam/tutorial-1-first-dynam/":nwdyn
 {p 4 14 2}Help: {help nwdynam_estat}, {help nwset}, {help nwattime}, {help nwrem}, {help nwergm}, {help nwsaom}{p_end}
 
 {hline}
-{pstd}{it:nwdynam version 1.12.0, 6 December 2026}{p_end}{* nwversion}
+{pstd}{it:nwdynam version 1.12.1, 8 December 2026}{p_end}{* nwversion}
