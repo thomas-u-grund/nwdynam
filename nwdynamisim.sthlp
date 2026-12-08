@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.12.1  08dec2026 author: Thomas Grund}{...}
+{* *! version 1.12.2  08dec2026 author: Thomas Grund}{...}
 {vieweralsosee "nwdynami" "help nwdynami"}{...}
 {title:Title}
 
@@ -16,10 +16,12 @@
 {pstd}
 {cmd:nwdynamisim} simulates the groups in which actors interact over time from the last {cmd:nwdynami, submodel(rate)} fit and the last {cmd:nwdynami, submodel(choice)} fit. Everybody is alone
 at the start. Each actor has the rate {it:exp(x'b)} of its rate model; the actor alone joins a group, the actor in a group leaves it. A joining actor chooses among the other existing groups with the
-probabilities of the choice model (its own group, which is one of the alternatives of the fitted choice model, is not drawn: a join always changes the group). The past interactions (and their windows) are updated by the simulated events; the waiting time is drawn again when a window expires.
+probabilities of the choice model (its own group, which is one of the alternatives of the fitted choice model, is not drawn: a join always changes the group). The past interactions (and their windows)
+are updated by the simulated events; the waiting time is drawn again when a window expires.
 
 {pstd}
-The events go to the frame {it:frame} (one row per join or leave: {it:rep}, {it:time}, {it:actor}, {it:kind}, {it:group}, {it:size} of the group after the event) and the interactions of the pairs of actors to
+The events go to the frame {it:frame} (one row per join or leave: {it:rep}, {it:time}, {it:actor}, {it:kind}, {it:group}, {it:size} of the group after the event) and the interactions of the pairs of
+actors to
 the frame {it:frame}{cmd:_pairs} ({it:rep}, {it:actor_a}, {it:actor_b}, {it:start}, {it:end}), which {cmd:nwdynami} reads again.
 
 {title:Options}
@@ -38,4 +40,4 @@ the frame {it:frame}{cmd:_pairs} ({it:rep}, {it:actor_a}, {it:actor_b}, {it:star
 {pstd}Thomas U. Grund
 
 {hline}
-{pstd}{it:nwdynam version 1.12.1, 8 December 2026}{p_end}{* nwversion}
+{pstd}{it:nwdynam version 1.12.2, 8 December 2026}{p_end}{* nwversion}

@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.12.1  08dec2026 author: Thomas Grund}{...}
+{* *! version 1.12.2  08dec2026 author: Thomas Grund}{...}
 {marker topic}
 {helpb nwtopical##models:Statistical models (separate packages)}
 
@@ -43,13 +43,17 @@ estimation results on screen are not those of the fit in memory (for example aft
 
 {p 8 16 2}{cmd:estat eventprob} {cmd:,} {opt fra:me(name)} [{opt replace} {opt maxr:ows(#)}]{p_end}
 
-{p 8 16 2}{cmd:estat outliers} [{cmd:,} {opt met:hod(hampel|iqr|top)} {opt par:ameter(#)} {opt win:dow(#)} {opt fra:me(name)} {opt replace} {opt plot} {opt na:me(name)} {opt sav:ing(filename)} {opt exp:ort(filename [, options])} {it:twoway_options}]{p_end}
+{p 8 16 2}{cmd:estat outliers} [{cmd:,} {opt met:hod(hampel|iqr|top)} {opt par:ameter(#)} {opt win:dow(#)} {opt fra:me(name)} {opt replace} {opt plot} {opt na:me(name)} {opt sav:ing(filename)}
+{opt exp:ort(filename [, options])} {it:twoway_options}]{p_end}
 
-{p 8 16 2}{cmd:estat changepoints} [{cmd:,} {opt mom:ent(mean|variance)} {opt met:hod(pelt|amoc|binseg)} {opt win:dow(#)} {opt fra:me(name)} {opt replace} {opt plot} {opt na:me(name)} {opt sav:ing(filename)} {opt exp:ort(filename [, options])} {it:twoway_options}]{p_end}
+{p 8 16 2}{cmd:estat changepoints} [{cmd:,} {opt mom:ent(mean|variance)} {opt met:hod(pelt|amoc|binseg)} {opt win:dow(#)} {opt fra:me(name)} {opt replace} {opt plot} {opt na:me(name)}
+{opt sav:ing(filename)} {opt exp:ort(filename [, options])} {it:twoway_options}]{p_end}
 
-{p 8 16 2}{cmd:estat choiceplot} [{cmd:,} {opt top:k(numlist)} {opt maxran:k(#)} {opt fra:me(name)} {opt replace} {opt nopl:ot} {opt na:me(name)} {opt sav:ing(filename)} {opt exp:ort(filename [, options])} {opt maxr:ows(#)} {it:twoway_options}]{p_end}
+{p 8 16 2}{cmd:estat choiceplot} [{cmd:,} {opt top:k(numlist)} {opt maxran:k(#)} {opt fra:me(name)} {opt replace} {opt nopl:ot} {opt na:me(name)} {opt sav:ing(filename)}
+{opt exp:ort(filename [, options])} {opt maxr:ows(#)} {it:twoway_options}]{p_end}
 
-{p 8 16 2}{cmd:estat rateplot} [{cmd:,} {opt ov:er(actor|time)} {opt per:iods(#)} {opt topa:ctors(#)} {opt lab:el(#)} {opt fra:me(name)} {opt replace} {opt nopl:ot} {opt na:me(name)} {opt sav:ing(filename)} {opt exp:ort(filename [, options])} {opt maxr:ows(#)} {it:twoway_options}]{p_end}
+{p 8 16 2}{cmd:estat rateplot} [{cmd:,} {opt ov:er(actor|time)} {opt per:iods(#)} {opt topa:ctors(#)} {opt lab:el(#)} {opt fra:me(name)} {opt replace} {opt nopl:ot} {opt na:me(name)}
+{opt sav:ing(filename)} {opt exp:ort(filename [, options])} {opt maxr:ows(#)} {it:twoway_options}]{p_end}
 
 {p 8 16 2}{cmd:estat residuals} {cmd:,} {opt fra:me(name)} [{opt replace} {opt win:dow(#)}]{p_end}
 
@@ -72,25 +76,34 @@ half the number of events minus 1, as in goldfish, which tests only the middle e
 (flags log likelihoods below the median minus {opt parameter()}/2 interquartile ranges) and {bf:top} (flags the {opt parameter()} events with the lowest log likelihood).{p_end}
 
 {phang}{opt moment(), method(), window()} (estat changepoints) choose what changes and how it is found: {bf:mean} (default) or {bf:variance} of the log likelihood; {bf:pelt}
-(default), {bf:amoc} (at most one change) or {bf:binseg} (binary segmentation, up to 5 changes); {opt window()} is the minimum segment length in events (the default is the largest number of events that share a time point, as in
+(default), {bf:amoc} (at most one change) or {bf:binseg} (binary segmentation, up to 5 changes); {opt window()} is the minimum segment length in events (the default is the largest number of events
+that share a time point, as in
 goldfish). The penalty is the modified Bayesian information criterion and the test statistic is the normal one.{p_end}
 
-{phang}{opt plot} draws the log likelihood against time with the flagged events or the change points (estat outliers and estat changepoints). {opt noplot} (estat choiceplot and estat rateplot, which draw by default) suppresses the graph, which is useful with {opt frame()}.{p_end}
+{phang}{opt plot} draws the log likelihood against time with the flagged events or the change points (estat outliers and estat changepoints). {opt noplot} (estat choiceplot and estat rateplot, which
+draw by default) suppresses the graph, which is useful with {opt frame()}.{p_end}
 
-{phang}{opt name(name)} names the graph in memory; a trailing {cmd:, replace} is accepted and ignored (an existing graph of that name is always replaced). The defaults are {bf:choiceplot} and {bf:rateplot}; {cmd:estat outliers} and {cmd:estat changepoints} draw the unnamed graph (Stata's {bf:Graph}) when no name is given.
-{opt saving(filename)} saves the graph as a {bf:.gph} file ({bf:.gph} is added, an existing file is replaced). {opt export(filename [, options])} exports the graph with {helpb graph export}; the extension sets the format, an existing file is replaced, and the options of {cmd:graph export} such as {opt width()} may follow a comma.
-{opt name()}, {opt saving()}, {opt export()} and {it:twoway_options} need {opt plot} in estat outliers and estat changepoints (only {opt name()} alone is accepted without it), and need that the graph is drawn (no {opt noplot}) in estat choiceplot and estat rateplot; otherwise the command stops with return code 198.
+{phang}{opt name(name)} names the graph in memory; a trailing {cmd:, replace} is accepted and ignored (an existing graph of that name is always replaced). The defaults are {bf:choiceplot} and
+{bf:rateplot}; {cmd:estat outliers} and {cmd:estat changepoints} draw the unnamed graph (Stata's {bf:Graph}) when no name is given.
+{opt saving(filename)} saves the graph as a {bf:.gph} file ({bf:.gph} is added, an existing file is replaced). {opt export(filename [, options])} exports the graph with {helpb graph export}; the
+extension sets the format, an existing file is replaced, and the options of {cmd:graph export} such as {opt width()} may follow a comma.
+{opt name()}, {opt saving()}, {opt export()} and {it:twoway_options} need {opt plot} in estat outliers and estat changepoints (only {opt name()} alone is accepted without it), and need that the graph
+is drawn (no {opt noplot}) in estat choiceplot and estat rateplot; otherwise the command stops with return code 198.
 The plots need the graph helper of nwcommands (core) 3.29.0 or later.{p_end}
 
 {phang}{opt topk(numlist)} (estat choiceplot) lists the share of events whose realised receiver is among the k most probable candidates, for each k of the list (default 1 3 5 10).
 {opt maxrank(#)} is the largest k of the graph (default 20; the curve ends where every risk set is covered). {opt noplot} gives the numbers without the graph.{p_end}
 
-{phang}{opt over(actor|time)} (estat rateplot) chooses the graph: {bf:actor} (default) plots the observed against the expected number of events of every actor as sender with the 45 degree line, and labels
-the {opt label(#)} (default 5) actors that deviate most; {bf:time} cuts the log into {opt periods(#)} (default 10) periods of equal length in time and plots the observed and expected number of events per
+{phang}{opt over(actor|time)} (estat rateplot) chooses the graph: {bf:actor} (default) plots the observed against the expected number of events of every actor as sender with the 45 degree line, and
+labels
+the {opt label(#)} (default 5) actors that deviate most; {bf:time} cuts the log into {opt periods(#)} (default 10) periods of equal length in time and plots the observed and expected number of events
+per
 period of the {opt topactors(#)} (default 5) actors with the largest expected count.{p_end}
 
-{phang}With {opt frame(name)} the commands store the per-event table (estat choiceplot) or the per-actor table, or the actor by period table with {cmd:over(time)} (estat rateplot). {opt maxrows()} is as in {cmd:estat eventprob}.{p_end}
-{phang}{it:twoway_options} are passed to {helpb twoway}, for example {cmd:title()}, {cmd:xlabel()}, {cmd:ylabel()} or {cmd:scheme()}; they come last and override the defaults of the graph. The default titles of estat choiceplot and estat rateplot are black; {cmd:title("")} suppresses the default title. Counts are labelled with integer axis formats.{p_end}
+{phang}With {opt frame(name)} the commands store the per-event table (estat choiceplot) or the per-actor table, or the actor by period table with {cmd:over(time)} (estat rateplot). {opt maxrows()} is
+as in {cmd:estat eventprob}.{p_end}
+{phang}{it:twoway_options} are passed to {helpb twoway}, for example {cmd:title()}, {cmd:xlabel()}, {cmd:ylabel()} or {cmd:scheme()}; they come last and override the defaults of the graph. The default
+titles of estat choiceplot and estat rateplot are black; {cmd:title("")} suppresses the default title. Counts are labelled with integer axis formats.{p_end}
 
 
 {title:Remarks}
@@ -111,15 +124,22 @@ and pair of actors (actor1 < actor2); {cmd:p} is goldfish's matrix entry, twice 
 
 {pstd}
 {bf:Result plots (extensions).} goldfish has no such plots; the two commands are additions of this package and use the probabilities of {cmd:estat eventprob}, evaluated by the same native code.
-{cmd:estat choiceplot} ranks, in every event, the realised receiver (for {bf:choice_coordination} the realised pair) among the members of the risk set by the fitted probability (rank 1 = most probable;
-members with an equal probability, the realised one included, form a tie group). The rank of the realised member, and so the mean and the median rank, is the mid rank of its tie group, the mean of the places the
-group occupies. A top-k share counts, for an event whose realised member ties with m-1 others for places g+1 to g+m, the fraction (k-g)/m (limited to 0 and 1) of the places up to k, which is the exact expectation of
-the share under a random order within the tie group, so the result is the same in every run and uses no random numbers (the mid rank would count the event as a hit only when the middle of the group lies within k).
-When ties occurred, a line under the table gives the number of events with a tie; the returned scalar {cmd:r(N_ties)} holds it and the variable {cmd:nties} of {opt frame()} the size of each tie group. The graph shows the share of events with rank at most k, against
+{cmd:estat choiceplot} ranks, in every event, the realised receiver (for {bf:choice_coordination} the realised pair) among the members of the risk set by the fitted probability (rank 1 = most
+probable;
+members with an equal probability, the realised one included, form a tie group). The rank of the realised member, and so the mean and the median rank, is the mid rank of its tie group, the mean of the
+places the
+group occupies. A top-k share counts, for an event whose realised member ties with m-1 others for places g+1 to g+m, the fraction (k-g)/m (limited to 0 and 1) of the places up to k, which is the exact
+expectation of
+the share under a random order within the tie group, so the result is the same in every run and uses no random numbers (the mid rank would count the event as a hit only when the middle of the group
+lies within k).
+When ties occurred, a line under the table gives the number of events with a tie; the returned scalar {cmd:r(N_ties)} holds it and the variable {cmd:nties} of {opt frame()} the size of each tie
+group. The graph shows the share of events with rank at most k, against
 what a model without information would give (every member of the risk set equally probable) and against the expectation under the fitted model (the mean over the events of the sum of the k largest
 probabilities); a fitted model whose observed curve lies close to the model curve and well above the uniform one describes who is chosen well. The output also gives the mean and the median rank.
-{cmd:estat rateplot} adds up, over the events, the probability that each actor is the sender, giving the expected number of events of the actor; for the rate model with {opt intercept} the probability is the
-actor's share of the total hazard, exp(lnrate) divided by the sum over the actors, so the expected counts always add up to the observed number of events (the plot checks who acts, not how many events occur).
+{cmd:estat rateplot} adds up, over the events, the probability that each actor is the sender, giving the expected number of events of the actor; for the rate model with {opt intercept} the probability
+is the
+actor's share of the total hazard, exp(lnrate) divided by the sum over the actors, so the expected counts always add up to the observed number of events (the plot checks who acts, not how many events
+occur).
 Both commands need the sub-model they are made for (error 198 otherwise) and the fit in memory (error 498 as for the other commands).
 
 {pstd}
@@ -145,7 +165,10 @@ and standard deviation and the two one-sided proportions of simulated values at 
 value means that the fitted model does not reproduce that feature; the check is conditional on the senders and times. It is stored in {cmd:r(gof)}.
 
 {pstd}
-{cmd:estat residuals} stores, for every event, the log probability of the observed receiver (sender in the rate model) {bf:ll}, its expectation {bf:expll} and standard deviation {bf:sdll} under the fitted model over all candidates, and the standardised residual {bf:resid} = (ll - expll) / sdll. With {opt window(#)} the residuals of consecutive blocks of # events are added and divided by the square root of their number ({bf:wresid}); for a model that fits these are approximately standard normal, so a drift or a run of large values over time points to a change in the effects (see {cmd:estat changepoints}). The command works on {cmd:estat eventprob} and is not available for the coordination model or the rate model with intercept.
+{cmd:estat residuals} stores, for every event, the log probability of the observed receiver (sender in the rate model) {bf:ll}, its expectation {bf:expll} and standard deviation {bf:sdll} under the
+fitted model over all candidates, and the standardised residual {bf:resid} = (ll - expll) / sdll. With {opt window(#)} the residuals of consecutive blocks of # events are added and divided by the
+square root of their number ({bf:wresid}); for a model that fits these are approximately standard normal, so a drift or a run of large values over time points to a change in the effects (see
+{cmd:estat changepoints}). The command works on {cmd:estat eventprob} and is not available for the coordination model or the rate model with intercept.
 
 {title:Examples}
 
@@ -173,20 +196,27 @@ value means that the fitted model does not reproduce that feature; the check is 
 
 {title:Stored results}
 
-{pstd}{cmd:estat ic} stores in {cmd:r()}: {bf:r(ll)}, {bf:r(ll_per_event)}, {bf:r(N)} (the records of the log likelihood, as goldfish counts), {bf:r(N_events)} (the events), {bf:r(df)}, {bf:r(aic)}, {bf:r(bic)} and the matrix {bf:r(S)}.{p_end}
+{pstd}{cmd:estat ic} stores in {cmd:r()}: {bf:r(ll)}, {bf:r(ll_per_event)}, {bf:r(N)} (the records of the log likelihood, as goldfish counts), {bf:r(N_events)} (the events), {bf:r(df)}, {bf:r(aic)},
+{bf:r(bic)} and the matrix {bf:r(S)}.{p_end}
 
-{pstd}{cmd:estat eventlik}: {bf:r(N)}, {bf:r(ll_events)} (sum over the events), {bf:r(ll)}, {bf:r(ll_mean)}, {bf:r(ll_min)}, {bf:r(ll_max)}, {bf:r(n_cens)} and {bf:r(ll_trailing)} (rate model with intercept), {bf:r(frame)}.
+{pstd}{cmd:estat eventlik}: {bf:r(N)}, {bf:r(ll_events)} (sum over the events), {bf:r(ll)}, {bf:r(ll_mean)}, {bf:r(ll_min)}, {bf:r(ll_max)}, {bf:r(n_cens)} and {bf:r(ll_trailing)} (rate model with
+intercept), {bf:r(frame)}.
 The frame has event, origevent (the row of the event in the data), time, sender, receiver, ll (and llcens).{p_end}
 
-{pstd}{cmd:estat eventprob}: {bf:r(N_rows)}, {bf:r(frame)}. The frame has event, time, actor and actorid (actor1, actor2 and their ids for choice_coordination), observed and {bf:p} ({bf:lnrate} for the rate model with intercept).{p_end}
+{pstd}{cmd:estat eventprob}: {bf:r(N_rows)}, {bf:r(frame)}. The frame has event, time, actor and actorid (actor1, actor2 and their ids for choice_coordination), observed and {bf:p} ({bf:lnrate} for
+the rate model with intercept).{p_end}
 
 {pstd}{cmd:estat outliers}: {bf:r(n_outliers)}, {bf:r(N)}, {bf:r(parameter)}, {bf:r(window)}, {bf:r(method)} and the row vector {bf:r(outliers)} of the event numbers in increasing order.{p_end}
 
-{pstd}{cmd:estat choiceplot}: {bf:r(N)}, {bf:r(N_ties)} (events whose realised member ties with others), {bf:r(mean_rank)}, {bf:r(median_rank)}, {bf:r(mean_rank_uniform)}, {bf:r(mean_rank_relative)} (mean of rank divided by risk-set size), {bf:r(mean_riskset)}, the matrices {bf:r(topk)} (k, observed, uniform, model) and {bf:r(curve)} (the same for k = 1, 2, ...), {bf:r(frame)}. The frame has event, time, m (size of the risk set), rank (mid rank), pobs and nties (size of the tie group of the realised member).{p_end}
+{pstd}{cmd:estat choiceplot}: {bf:r(N)}, {bf:r(N_ties)} (events whose realised member ties with others), {bf:r(mean_rank)}, {bf:r(median_rank)}, {bf:r(mean_rank_uniform)}, {bf:r(mean_rank_relative)}
+(mean of rank divided by risk-set size), {bf:r(mean_riskset)}, the matrices {bf:r(topk)} (k, observed, uniform, model) and {bf:r(curve)} (the same for k = 1, 2, ...), {bf:r(frame)}. The frame has
+event, time, m (size of the risk set), rank (mid rank), pobs and nties (size of the tie group of the realised member).{p_end}
 
-{pstd}{cmd:estat rateplot}: {bf:r(N)} (events), {bf:r(N_actors)}, {bf:r(corr)} (correlation of observed and expected counts), {bf:r(pearson)} (sum of (observed - expected)^2 / expected over the actors, descriptive only), {bf:r(over)}, {bf:r(frame)}. The frame has actorid, actor, observed and expected (with {cmd:over(time)} also period, tlo and thi, for every actor and period).{p_end}
+{pstd}{cmd:estat rateplot}: {bf:r(N)} (events), {bf:r(N_actors)}, {bf:r(corr)} (correlation of observed and expected counts), {bf:r(pearson)} (sum of (observed - expected)^2 / expected over the
+actors, descriptive only), {bf:r(over)}, {bf:r(frame)}. The frame has actorid, actor, observed and expected (with {cmd:over(time)} also period, tlo and thi, for every actor and period).{p_end}
 
-{pstd}{cmd:estat changepoints}: {bf:r(n_cpts)}, {bf:r(N)}, {bf:r(window)}, {bf:r(method)}, {bf:r(moment)} and the row vector {bf:r(cpts)} with the last event of every regime (the last entry is always the number of events, as in the R package).{p_end}
+{pstd}{cmd:estat changepoints}: {bf:r(n_cpts)}, {bf:r(N)}, {bf:r(window)}, {bf:r(method)}, {bf:r(moment)} and the row vector {bf:r(cpts)} with the last event of every regime (the last entry is always
+the number of events, as in the R package).{p_end}
 
 
 {title:Compiled plugin, manual and version}
@@ -200,4 +230,4 @@ See {help nwdynam##plugin:compiled plugin and Mata library}, {help nwdynam##manu
 {p 4 14 2}Help: {help nwdynam}{p_end}
 
 {hline}
-{pstd}{it:nwdynam version 1.12.1, 8 December 2026}{p_end}{* nwversion}
+{pstd}{it:nwdynam version 1.12.2, 8 December 2026}{p_end}{* nwversion}

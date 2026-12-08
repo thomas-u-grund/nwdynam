@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.12.1  08dec2026 author: Thomas Grund}{...}
+{* *! version 1.12.2  08dec2026 author: Thomas Grund}{...}
 {marker topic}
 {helpb nwtopical##models:Statistical models (separate packages)}
 
@@ -79,10 +79,13 @@
 {synoptline}
 {syntab:General}
 {synopt:{opt submodel(string)}}which DyNAM sub-model to fit - {bf:choice} (the default), {bf:rate}, or {bf:choice_coordination}; see {bf:Description} below{p_end}
-{synopt:{opt seed(#)}}random-number seed set before estimation, an integer between 0 and 2147483647; the default effects of the choice and the rate sub-model (without window, weighted effect, {opt opportunities()}, {opt tie()} or two-mode network) start the optimizer from fixed values, all other effect sets from random values near zero, so the seed makes those fits reproducible{p_end}
-{synopt:{opt ci}}Show the confidence intervals in the coefficient table. By default the table shows the coefficient names in full, and the intervals are left out (as with {opt noci}) at a {cmd:set linesize} below 100, where names of up to 32 characters do not fit next to them. With {opt ci} the intervals are shown and long names are cut (e.g. {cmd:weightedine~a}){p_end}
+{synopt:{opt seed(#)}}random-number seed set before estimation, an integer between 0 and 2147483647; the default effects of the choice and the rate sub-model (without window, weighted effect,
+{opt opportunities()}, {opt tie()} or two-mode network) start the optimizer from fixed values, all other effect sets from random values near zero, so the seed makes those fits reproducible{p_end}
+{synopt:{opt ci}}Show the confidence intervals in the coefficient table. By default the table shows the coefficient names in full, and the intervals are left out (as with {opt noci}) at a
+{cmd:set linesize} below 100, where names of up to 32 characters do not fit next to them. With {opt ci} the intervals are shown and long names are cut (e.g. {cmd:weightedine~a}){p_end}
 {synopt:{opt level(#)}}confidence level of the intervals; giving it also shows them, as {opt ci}; default {cmd:level(95)} or as set by {cmd:set level}{p_end}
-{synopt:{it:{help estimation_options##display_options:display_options}}}{opt noci}, {opt nopvalues}, {opt cformat(%fmt)}, {opt pformat(%fmt)}, {opt sformat(%fmt)} and the other display options of Stata's estimation commands{p_end}
+{synopt:{it:{help estimation_options##display_options:display_options}}}{opt noci}, {opt nopvalues}, {opt cformat(%fmt)}, {opt pformat(%fmt)}, {opt sformat(%fmt)} and the other display options of
+Stata's estimation commands{p_end}
 {synopt:{opt sequential}}process events with identical times one after another instead of jointly; see {bf:Events with identical times}{p_end}
 
 {syntab:Effects (no decay - the entire prior event history counts equally)}
@@ -118,7 +121,8 @@
 {synopt:{opt weightedoutdeg}}choice and rate sub-models - self-activates {opt outdeg}{p_end}
 
 {syntab:Total degree, decayed counts and recency}
-{synopt:{opt totaldeg}}choice and rate sub-models - total degree of the candidate receiver (choice) or of the sender (rate): the {opt indeg} and the {opt outdeg} statistic added; see {bf:Total degree, decay and recency}{p_end}
+{synopt:{opt totaldeg}}choice and rate sub-models - total degree of the candidate receiver (choice) or of the sender (rate): the {opt indeg} and the {opt outdeg} statistic added; see
+{bf:Total degree, decay and recency}{p_end}
 {synopt:{opt inertiadecay(#)}}choice sub-model - decayed count of the events from the sender to the candidate; # is the half-life{p_end}
 {synopt:{opt recipdecay(#)}}choice sub-model - decayed count of the events from the candidate to the sender{p_end}
 {synopt:{opt indegdecay(#)}}choice sub-model - decayed count of all events received by the candidate{p_end}
@@ -132,17 +136,23 @@
 
 {syntab:Cross-network effects}
 {synopt:{opt tie(netname)}}choice and choice_coordination sub-models - presence in another network, an ordinary one or one that changes over time; see {bf:Description} below{p_end}
-{synopt:{opt netterms(terms)}}choice and choice_coordination sub-models - effects on other networks (tie, closure effects, mixed closures with two networks) and {opt tertiusdiff}, each with its own {opt window()}, {opt weighted} and {opt ignorerep}; see {bf:Effects on other networks} below{p_end}
+{synopt:{opt netterms(terms)}}choice and choice_coordination sub-models - effects on other networks (tie, closure effects, mixed closures with two networks) and {opt tertiusdiff}, each with its own
+{opt window()}, {opt weighted} and {opt ignorerep}; see {bf:Effects on other networks} below{p_end}
 {synopt:{opt replacenets(netlist)}}event networks of {opt netterms()} whose event values are new values of the dyad (a dyadic covariate that changes over time) instead of increments{p_end}
-{synopt:{opt transform(effect fn ...)}}weighted effects - apply {it:fn} ({bf:sqrt} or {bf:log1p}) to the count of the named weighted effect ({bf:weightedinertia}, {bf:weightedrecip}, {bf:weightedindeg}, {bf:weightedoutdeg}); goldfish's {it:transformFun}{p_end}
-{synopt:{opt tertiusagg(fn)}}{opt tertius()} - aggregate the attribute of the in-neighbours by {bf:mean} (default), {bf:sum}, {bf:max} or {bf:min}; goldfish's {it:aggregateFun}; not with {opt tertiuswindow()}{p_end}
-{synopt:{opt fix(effect=value ...)}}keep the named coefficients at the given values and estimate the others; goldfish's {it:fixedParameters}. The fixed coefficients have no standard error and are listed in {cmd:e(fixed)}{p_end}
-{synopt:{opt scorefrom(#)}}events before this time update the network but do not enter the likelihood; goldfish's {it:startTime}. Not with {opt intercept}, {opt opportunities()} or {opt submodel(choice_coordination)}{p_end}
+{synopt:{opt transform(effect fn ...)}}weighted effects - apply {it:fn} ({bf:sqrt} or {bf:log1p}) to the count of the named weighted effect ({bf:weightedinertia}, {bf:weightedrecip},
+{bf:weightedindeg}, {bf:weightedoutdeg}); goldfish's {it:transformFun}{p_end}
+{synopt:{opt tertiusagg(fn)}}{opt tertius()} - aggregate the attribute of the in-neighbours by {bf:mean} (default), {bf:sum}, {bf:max} or {bf:min}; goldfish's {it:aggregateFun}; not with
+{opt tertiuswindow()}{p_end}
+{synopt:{opt fix(effect=value ...)}}keep the named coefficients at the given values and estimate the others; goldfish's {it:fixedParameters}. The fixed coefficients have no standard error and are
+listed in {cmd:e(fixed)}{p_end}
+{synopt:{opt scorefrom(#)}}events before this time update the network but do not enter the likelihood; goldfish's {it:startTime}. Not with {opt intercept}, {opt opportunities()} or
+{opt submodel(choice_coordination)}{p_end}
 {synopt:{opt scoreto(#)}}events after this time are left out; goldfish's {it:endTime}{p_end}
 {synopt:{opt ignorerep(effects)}}choice and choice_coordination sub-models - the named effects are set to 0 for the pairs that already have a tie in the dependent network{p_end}
 
 {syntab:Time-varying covariates}
-{synopt:{opt change(varname netname [...])}}the covariate {it:varname} changes over time; {it:netname} holds its change events (pairs, one per changing covariate); see {bf:Time-varying covariates} below{p_end}
+{synopt:{opt change(varname netname [...])}}the covariate {it:varname} changes over time; {it:netname} holds its change events (pairs, one per changing covariate); see {bf:Time-varying covariates}
+below{p_end}
 {synopt:{opt increment}}the values of the change events are increments of the current value instead of new values{p_end}
 
 {syntab:Composition change}
@@ -372,9 +382,11 @@ cancelled; within a window, an event of that pair within the window) and 0 other
 {p2colset 9 24 26 2}{...}
 {p2col:{bf:inertia}}{it:A}(sender, candidate): 1 or 0 (an indicator){p_end}
 {p2col:{bf:recip}}{it:A}(candidate, sender): 1 or 0 (an indicator){p_end}
-{p2col:{bf:indeg}}sum over actors h of {it:A}(h, candidate): the number of {it:distinct} actors with a tie to the candidate, not the number of events; in the rate sub-model the candidate is the actor itself{p_end}
+{p2col:{bf:indeg}}sum over actors h of {it:A}(h, candidate): the number of {it:distinct} actors with a tie to the candidate, not the number of events; in the rate sub-model the candidate is the actor
+itself{p_end}
 {p2col:{bf:outdeg}}sum over actors h of {it:A}(candidate, h): the number of distinct actors the candidate has a tie to{p_end}
-{p2col:{bf:trans}, {bf:cycle}, {bf:commonsender}, {bf:commonreceiver}}the number of third actors k that complete the two-path (for {bf:trans}, the sum over k of {it:A}(sender, k) {it:A}(k, candidate)): a count of paths of tie indicators, so
+{p2col:{bf:trans}, {bf:cycle}, {bf:commonsender}, {bf:commonreceiver}}the number of third actors k that complete the two-path (for {bf:trans}, the sum over k of {it:A}(sender, k) {it:A}(k,
+candidate)): a count of paths of tie indicators, so
 0, 1, 2, ...; {bf:four} counts the three-paths through two distinct third actors in the same way{p_end}
 {p2col:{bf:nodetrans}}for the candidate, the number of its ties that are closed by a two-path from the same actor (a count of transitive triads in which the candidate is the source){p_end}
 {p2colreset}{...}
@@ -730,7 +742,8 @@ or in the change network stop the command with error 198. {opt compchange()} and
 {cmd:estat eventlik} and {cmd:estat eventprob} give the log likelihood and the model probabilities of every event;
 {cmd:estat outliers} flags events with an unusually low log likelihood; {cmd:estat changepoints} looks for regime changes in the
 log likelihood over the event sequence; {cmd:estat choiceplot} and {cmd:estat rateplot} draw how well the fitted model predicts who is chosen as receiver
-(rank of the realised receiver among the risk set) and who sends (observed against expected events per actor and per period); these two are additions of this package. The others offer what goldfish offers after estimation ({cmd:logLik}, {cmd:AIC}, {cmd:BIC},
+(rank of the realised receiver among the risk set) and who sends (observed against expected events per actor and per period); these two are additions of this package. The others offer what goldfish
+offers after estimation ({cmd:logLik}, {cmd:AIC}, {cmd:BIC},
 {cmd:returnIntervalLogL}, {cmd:returnEventProbabilities}, {cmd:examineOutliers}, {cmd:examineChangepoints}), with the same definitions and
 defaults, and everything is computed natively. See {help nwdynam_estat}. The change point methods (PELT, AMOC, binary segmentation) follow
 the R package {it:changepoint} (Killick, Haynes, Eckley, Fearnhead and Lee; GPL).
@@ -932,7 +945,8 @@ library does not load either, use {cmd:nwinstall, buildmata(all)}. The build cle
 {title:Manual}
 
 {pstd}
-A user manual (PDF in the {cmd:manual} folder of the package source) is archived at Zenodo, {browse "https://doi.org/10.5281/zenodo.24398099":doi:10.5281/zenodo.24398099}, all versions. Please cite it by that address and report the package version printed by {cmd:nwdynam version}.
+A user manual (PDF in the {cmd:manual} folder of the package source) is archived at Zenodo, {browse "https://doi.org/10.5281/zenodo.24398099":doi:10.5281/zenodo.24398099}, all versions. Please cite it
+by that address and report the package version printed by {cmd:nwdynam version}.
 {p_end}
 
 
@@ -976,4 +990,4 @@ Then read {browse "https://nwcommands.org/nwdynam/tutorial-1-first-dynam/":nwdyn
 {p 4 14 2}Help: {help nwdynam_estat}, {help nwset}, {help nwattime}, {help nwrem}, {help nwergm}, {help nwsaom}{p_end}
 
 {hline}
-{pstd}{it:nwdynam version 1.12.1, 8 December 2026}{p_end}{* nwversion}
+{pstd}{it:nwdynam version 1.12.2, 8 December 2026}{p_end}{* nwversion}

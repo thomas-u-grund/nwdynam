@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.12.1  08dec2026 author: Thomas Grund}{...}
+{* *! version 1.12.2  08dec2026 author: Thomas Grund}{...}
 {vieweralsosee "nwdynam" "help nwdynam"}{...}
 {title:Title}
 
@@ -21,7 +21,8 @@ sequence has its own actors and its own clock. The command puts the sequences on
 
 {pstd}
 It creates three frames: {it:frame}, the events (sender, receiver, time, seq, and the value variable if given); {it:frame}{bf:_comp}, the joins and leaves of the actors (actor, actor2, joined, time):
-every actor is absent from the start, present from the first event of its sequence and absent after its last; and {it:frame}{bf:_actors}, which actor number is which actor of which sequence (to merge actor
+every actor is absent from the start, present from the first event of its sequence and absent after its last; and {it:frame}{bf:_actors}, which actor number is which actor of which sequence (to merge
+actor
 variables). Declare the events and the changes with {helpb nwset} and fit with the composition-change option of {cmd:nwdynam}; the actors who are absent are not in the risk set, so the
 likelihood is the sum of the likelihoods of the sequences with common parameters:
 
@@ -31,7 +32,8 @@ likelihood is the sum of the likelihoods of the sequences with common parameters
 {phang2}{cmd:. nwdynam pooled, submodel(choice) inertia recip compchange(chg)}{p_end}
 
 {pstd}
-Actor variables (for {opt same()}, {opt diff()}, ...) are given for the actors of the pooled network, matched by actor number; build them from {it:frame}{bf:_actors}. With {opt submodel(rate)} and {opt intercept}, the waiting time to the first event of a sequence
+Actor variables (for {opt same()}, {opt diff()}, ...) are given for the actors of the pooled network, matched by actor number; build them from {it:frame}{bf:_actors}. With {opt submodel(rate)} and
+{opt intercept}, the waiting time to the first event of a sequence
 includes the gap; use a small {opt gap()} (smaller than the time units of interest) in that case.
 
 {title:Options}
@@ -40,4 +42,4 @@ includes the gap; use a small {opt gap()} (smaller than the time units of intere
 {opt frame(name)} the name of the frames (default {bf:pool}); {opt replace} overwrites existing frames.
 
 {hline}
-{pstd}{it:nwdynam version 1.12.1, 8 December 2026}{p_end}{* nwversion}
+{pstd}{it:nwdynam version 1.12.2, 8 December 2026}{p_end}{* nwversion}

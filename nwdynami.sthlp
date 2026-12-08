@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.12.1  08dec2026 author: Thomas Grund}{...}
+{* *! version 1.12.2  08dec2026 author: Thomas Grund}{...}
 {vieweralsosee "nwdynam" "help nwdynam"}{...}
 {viewerjumpto "Syntax" "nwdynami##syntax"}{...}
 {viewerjumpto "Effects" "nwdynami##effects"}{...}
@@ -64,7 +64,8 @@ The statistics of the group effects are taken over the other members of the grou
 {p2col :{bf:diff} {it:var}}difference to the members; averaged_sum (default), mean, mean_squared, min, min_squared, max, max_squared{p_end}
 {p2col :{bf:sim} {it:var}}minus the difference, same subtypes as diff{p_end}
 {p2col :{bf:same} {it:var}}equal to the members; proportion (default), count, presence{p_end}
-{p2col :{bf:alter} {it:var}}the members' values; mean (default), mean_squared, mean_centered, mean_centered_squared, mean_normalized, min, max, range, and squared or centered versions of min and max{p_end}
+{p2col :{bf:alter} {it:var}}the members' values; mean (default), mean_squared, mean_centered, mean_centered_squared, mean_normalized, min, max, range, and squared or centered versions of min and
+max{p_end}
 {p2col :{bf:tie} {it:network}}ties of the actor to the members; proportion (default), count, presence, min, mean, max{p_end}
 {p2col :{bf:size}}the group size; identity (default), squared, dummy (more than two members){p_end}
 {p2col :{bf:egopop}, {bf:egodeg}}rate: the actor's number of earlier interaction partners (past-interaction network degree); normalized (default), identity, centered; default joining{p_end}
@@ -96,4 +97,4 @@ conditional logit over the candidate groups; the log likelihood, standard errors
 {pstd}Elmer, T., K. Chaitanya, P. Purwar, and C. Stadtfeld. 2019. The validity of RFID badges measuring face-to-face interactions. Behavior Research Methods 51(5): 2120-2138.{p_end}
 
 {hline}
-{pstd}{it:nwdynam version 1.12.1, 8 December 2026}{p_end}{* nwversion}
+{pstd}{it:nwdynam version 1.12.2, 8 December 2026}{p_end}{* nwversion}
