@@ -54,6 +54,12 @@ nwdynam net, submodel(choice) weightedinertia weightedrecip transform(weightedin
 chk log1p
 nwdynam net, submodel(rate) weightedoutdeg transform(weightedoutdeg sqrt)
 chk ratesqrt
+nwdynam net, submodel(choice) weightedinertia weightedindeg transform(weightedinertia square weightedindeg sqrt)
+chk square
+nwdynam net, submodel(choice) weightedinertia weightedrecip transform(weightedinertia cube weightedrecip square)
+chk cube
+nwdynam net, submodel(rate) weightedoutdeg transform(weightedoutdeg square)
+chk ratesquare
 foreach a in sum max min {
 	nwdynam net, submodel(choice) tertius(x) inertia tertiusagg(`a')
 	chk t`a' rev

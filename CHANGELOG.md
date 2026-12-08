@@ -10,6 +10,14 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- `nwdynami`: the ten effects of goldfish's DyNAMi model that were missing, so that all 32 effect and sub-model combinations of goldfish are available. Choice: `dyadXdiff`, `dyadXego`, `sizeXdiff`, `sizeXego`. Rate: `dyad`, `inertia`, `dyadXdiff`, `dyadXego`, `sizeXdiff`, `sizeXego` (leaving; `inertia` also with `window()`). Test `test_nwdynami_gaps` (coefficients, standard errors and log likelihoods of 12 rate and choice models against goldfish 1.6.12 on its RFID data, `dev/dynami_gaps_export.R`).
+- `transform()`: the functions `square` and `cube` besides `sqrt` and `log1p` (plugin protocol 7; fits without them still run with older plugins). Tests in `test_nwdynam_goldfish_opts`.
+
+### Changed
+- `nwdynami`, rate sub-model with `window()` (`egopop`, `egodeg`, `alterpop`, `alterdeg`, `inertia`): the intervals between events are split where a window expires, and the intervals up to the last expiry after the last event are included, as in goldfish; before, the statistics of an interval were taken at its end. Estimates of rate models with a window change and now agree with goldfish; models without a window, and all choice models, are unchanged.
+- `nwdynami`: `inertia` is accepted in the rate sub-model (it was refused); effect names are case-insensitive.
+
 ## [1.12.1] - 2026-12-08
 
 Rebuilt for nwcommands 3.52.0; requires core 3.52.0 or later. The estimates of every call are unchanged.

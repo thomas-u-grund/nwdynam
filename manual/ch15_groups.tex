@@ -39,10 +39,14 @@ Effect & Statistic and subtypes (the default first)\\
 \texttt{size} & The size of the group; \texttt{identity}, \texttt{squared}, \texttt{dummy} (more than two members).\\
 \texttt{egopop}, \texttt{egodeg} & Rate: the number of earlier interaction partners of the actor (degree in the past-interaction network); \texttt{normalized}, \texttt{identity}, \texttt{centered}.\\
 \texttt{alterpop}, \texttt{alterdeg} & The degrees of the members in the past-interaction network; \texttt{mean\_normalized}, \texttt{mean}, \texttt{mean\_centered}, \texttt{min}, \texttt{max}.\\
-\texttt{inertia} & Choice: the earlier interactions of the actor with the members; \texttt{proportion}, \texttt{count}, \texttt{presence}, \texttt{min}, \texttt{mean}, \texttt{max}.\\
-\texttt{dyad} & Choice: 1 when the candidate is a group of one actor.\\
+\texttt{inertia} & The earlier interactions of the actor with the members; \texttt{proportion}, \texttt{count}, \texttt{presence}, \texttt{min}, \texttt{mean}, \texttt{max}.\\
+\texttt{dyad} & Choice: 1 when the candidate is a group of one actor. Rate: 1 when the actor is in a group of two (leaving).\\
+\texttt{dyadXdiff} \emph{var} & \texttt{diff} when the other group has exactly one member (rate: the actor is in a group of two), otherwise 0; \texttt{averaged\_sum}, \texttt{mean}, \texttt{min}, \texttt{max}.\\
+\texttt{dyadXego} \emph{var} & The value of the actor when the other group has exactly one member (rate: the actor is in a group of two), otherwise 0; \texttt{identity}, \texttt{squared}, \texttt{centered}, \texttt{normalized}.\\
+\texttt{sizeXdiff} \emph{var} & \texttt{diff} times the number of other members (rate: times the size of the group of the actor); the subtypes of \texttt{dyadXdiff}.\\
+\texttt{sizeXego} \emph{var} & The value of the actor times the number of other members (rate: times the size of the group of the actor); the subtypes of \texttt{dyadXego}.\\
 \end{longtable}
-\opt{window(\#)} limits the past-interaction network to the interactions that began less than \# time units before; it applies to \texttt{inertia}, \texttt{alterpop}, \texttt{alterdeg}, \texttt{egopop} and \texttt{egodeg}. The results are stored in \texttt{e(N\_events)}, \texttt{e(n\_actors)}, \texttt{e(n\_interactions)}, \texttt{e(ll)}, \texttt{e(k)}, \texttt{e(converged)}, \texttt{e(submodel)} and \texttt{e(terms)}, with the usual \texttt{e(b)} and \texttt{e(V)}.
+\opt{window(\#)} limits the past-interaction network to the interactions that began less than \# time units before; it applies to \texttt{inertia}, \texttt{alterpop}, \texttt{alterdeg}, \texttt{egopop} and \texttt{egodeg}. In the rate sub-model the intervals between events are split where a window expires, so that the statistics change there. The group effects of the rate sub-model apply to leaving (\texttt{-1}, the default); with \texttt{1} they are 0. The results are stored in \texttt{e(N\_events)}, \texttt{e(n\_actors)}, \texttt{e(n\_interactions)}, \texttt{e(ll)}, \texttt{e(k)}, \texttt{e(converged)}, \texttt{e(submodel)} and \texttt{e(terms)}, with the usual \texttt{e(b)} and \texttt{e(V)}.
 
 \section{An example}\label{sec:ex_groups}
 

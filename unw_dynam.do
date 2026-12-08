@@ -523,7 +523,7 @@ class DynamNat {
 	void setup()
 }
 
-real scalar DYNAM_PROTOCOL_NEEDED() return(5)   // the oldest plugin protocol that runs a fit; fits that use totaldeg or the decay and recency terms need 6
+real scalar DYNAM_PROTOCOL_NEEDED() return(5)   // the oldest plugin protocol that runs a fit; fits that use totaldeg or the decay and recency terms need 6, those with the transformations square or cube 7
 
 void DynamNat::open() {
 	string scalar p, fname, q
@@ -554,7 +554,7 @@ void DynamNat::open() {
 	if (rc == 0) ver = st_data(1, 2)
 	if (rc != 0) ver = .
 	pluginver = ver
-	if (rc != 0 | !(ver == 5 | ver == 6)) {
+	if (rc != 0 | !(ver == 5 | ver == 6 | ver == 7)) {
 		close()
 		errprintf("{p 0 0 2}nwdynam: the installed plugin {bf:%s} is too old for this version of nwdynam (or it cannot be loaded). Reinstall the package with {bf:net install nwdynam, replace}.{p_end}\n", fname)
 		exit(3495)
@@ -634,13 +634,14 @@ void DynamNat::setup(real scalar model, pointer(class DynamState scalar) scalar 
 		xb = (*px)
 		nx = xb[2]
 	}
-	// protocol 6 only when a fit uses what plugins of protocol 5 cannot do (totaldeg, decay and recency terms); every other fit
+	// protocol 6 only when a fit uses what plugins of protocol 5 cannot do (totaldeg, decay and recency terms), protocol 7 for the transformations square and cube; every other fit
 	// keeps writing protocol 5, so an older plugin still runs it
 	need = 5
 	if ((model == 1 & M > 17) | ((model == 2 | model == 3) & M > 5) | st_numscalar("__nwdynam_xnew") == 1) need = 6
+	if (max(wgt4) >= 4) need = 7
 	if (need > pluginver) {
 		close()
-		errprintf("{p 0 0 2}nwdynam: totaldeg and the decay and recency terms need the newer compiled plugin of this version of nwdynam; the plugin installed for your platform is older. Reinstall the package with {bf:net install nwdynam, replace}.{p_end}\n")
+		errprintf("{p 0 0 2}nwdynam: totaldeg, the decay and recency terms and the transformations square and cube need the newer compiled plugin of this version of nwdynam; the plugin installed for your platform is older. Reinstall the package with {bf:net install nwdynam, replace}.{p_end}\n")
 		exit(3495)
 	}
 	tstart0 = st_numscalar("__nwdynam_tstart")
@@ -1903,10 +1904,35 @@ real scalar dyi_gstat(string scalar kind, string scalar sub, real scalar i, real
 		if (sub == "dummy") return(nm > 2)
 		dyi_err("size: unknown subtype " + sub)
 	}
-	if (kind == "diff" | kind == "sim" | kind == "same" | kind == "alter") {
+	if (kind == "dyad") {
+		/* rate: the actor is in a group of two */
+		if (sub != "" & sub != "identity") dyi_err("dyad: unknown subtype " + sub)
+		return(nm == 2)
+	}
+	if (kind == "diff" | kind == "sim" | kind == "same" | kind == "alter" | kind == "dyadXdiff" | kind == "sizeXdiff") {
 		a = att[sm]
 		ai = att[i]
 		mu = mean(att); sd = dyi_sd(att)
+	}
+	if (kind == "dyadXego" | kind == "sizeXego") {
+		/* the actor's value times 1 (dyad: the other group has exactly one member) or the group size nm */
+		ai = att[i]
+		mu = mean(att); sd = dyi_sd(att)
+		m = (kind == "dyadXego" ? (rows(sm) == 1) : nm)
+		if (sub == "identity") return(m * ai)
+		if (sub == "squared") return(m * ai^2)
+		if (sub == "centered") return(m * (ai - mu))
+		if (sub == "normalized") return(sd > 0 ? m * (ai - mu) / sd : 0)
+		dyi_err(kind + ": unknown subtype " + sub)
+	}
+	if (kind == "dyadXdiff" | kind == "sizeXdiff") {
+		m = (kind == "dyadXdiff" ? (rows(sm) == 1) : nm)
+		if (sub == "averaged_sum") v = mean(abs(a :- ai))
+		else if (sub == "mean") v = abs(mean(a) - ai)
+		else if (sub == "min") v = abs(min(a) - ai)
+		else if (sub == "max") v = abs(max(a) - ai)
+		else dyi_err(kind + ": unknown subtype " + sub)
+		return(m * v)
 	}
 	if (kind == "diff" | kind == "sim") {
 		if (sub == "averaged_sum") v = mean(abs(a :- ai))
@@ -2017,7 +2043,7 @@ real rowvector dyi_ratestat_i(real scalar i, real matrix G, real matrix ATT, rea
 		}
 		/* group effects of the rate: leaving only (joining = -1) */
 		if (jn != -1 | !ing) continue
-		att = (k > 0 & (kind == "diff" | kind == "same" | kind == "alter" | kind == "sim")) ? ATT[., k] : J(n, 1, 0)
+		att = (k > 0 & any(("diff", "same", "alter", "sim", "dyadXdiff", "dyadXego", "sizeXdiff", "sizeXego") :== kind)) ? ATT[., k] : J(n, 1, 0)
 		net = (k > 0 & (kind == "tie")) ? NETS[., ((k - 1) * n + 1)..(k * n)] : (wi > 0 ? PW[., ((wi - 1) * n + 1)..(wi * n)] : PAST)
 		out[e] = dyi_gstat(kind, sub, i, sm, G, att, net, deg, nm, n)
 	}
@@ -2050,9 +2076,10 @@ real rowvector dyi_choicestat(real scalar i, real scalar j, real matrix G, real 
 			out[e] = (nm == 1); continue
 		}
 		if (rows(sm) == 0) continue
-		att = (kind == "diff" | kind == "same" | kind == "alter" | kind == "sim") ? ATT[., k] : J(n, 1, 0)
+		att = any(("diff", "same", "alter", "sim", "dyadXdiff", "dyadXego", "sizeXdiff", "sizeXego") :== kind) ? ATT[., k] : J(n, 1, 0)
 		net = (kind == "tie") ? NETS[., ((k - 1) * n + 1)..(k * n)] : (wi > 0 ? PW[., ((wi - 1) * n + 1)..(wi * n)] : PAST)
-		out[e] = dyi_gstat(kind, sub, i, sm, G, att, net, deg, nm, n)
+		/* goldfish multiplies the choice effects sizeXdiff and sizeXego by the number of OTHER members of the candidate group */
+		out[e] = dyi_gstat(kind, sub, i, sm, G, att, net, deg, (kind == "sizeXdiff" | kind == "sizeXego" ? rows(sm) : nm), n)
 	}
 	return(out)
 }
@@ -2374,9 +2401,9 @@ string matrix dyi_parseterms(string scalar txt, string scalar mode, string rowve
 	real scalar i, j, k, w, hasobj, isnet, ratesonly, chonly, nt
 	string rowvector attrkinds, netkinds, ratekinds, chkinds, allkinds
 
-	attrkinds = ("ego", "diff", "same", "alter", "sim")
+	attrkinds = ("ego", "diff", "same", "alter", "sim", "dyadXdiff", "dyadXego", "sizeXdiff", "sizeXego")
 	netkinds = ("tie")
-	allkinds = ("intercept", "ego", "diff", "same", "alter", "sim", "tie", "size", "egopop", "egodeg", "alterpop", "alterdeg", "inertia", "dyad")
+	allkinds = ("intercept", "ego", "diff", "same", "alter", "sim", "tie", "size", "egopop", "egodeg", "alterpop", "alterdeg", "inertia", "dyad", "dyadXdiff", "dyadXego", "sizeXdiff", "sizeXego")
 	parts = tokens(txt, "|")
 	parts = select(parts, parts :!= "|")
 	EFF = J(0, 5, "")
@@ -2386,9 +2413,10 @@ string matrix dyi_parseterms(string scalar txt, string scalar mode, string rowve
 		tk = tokens(strtrim(parts[i]))
 		if (cols(tk) == 0) continue
 		kind = strlower(tk[1])
-		if (!any(allkinds :== kind)) dyi_err("nwdynami: unknown effect '" + kind + "'")
+		if (!any(strlower(allkinds) :== kind)) dyi_err("nwdynami: unknown effect '" + kind + "'")
+		kind = allkinds[selectindex(strlower(allkinds) :== kind)[1]]
 		ratesonly = any(("intercept", "ego", "egopop", "egodeg") :== kind)
-		chonly = any(("inertia", "dyad") :== kind)
+		chonly = 0
 		if (ratesonly & mode == "choice") dyi_err("nwdynami: effect '" + kind + "' is for the rate sub-model only")
 		if (chonly & mode == "rate") dyi_err("nwdynami: effect '" + kind + "' is for the choice sub-model only")
 		isnet = any(netkinds :== kind)
@@ -2402,7 +2430,8 @@ string matrix dyi_parseterms(string scalar txt, string scalar mode, string rowve
 		}
 		dsub = ""
 		if (kind == "ego") dsub = "identity"
-		else if (kind == "diff" | kind == "sim") dsub = "averaged_sum"
+		else if (kind == "diff" | kind == "sim" | kind == "dyadXdiff" | kind == "sizeXdiff") dsub = "averaged_sum"
+		else if (kind == "dyadXego" | kind == "sizeXego") dsub = "identity"
 		else if (kind == "same") dsub = "proportion"
 		else if (kind == "alter") dsub = "mean"
 		else if (kind == "tie" | kind == "inertia") dsub = "proportion"
@@ -2447,7 +2476,7 @@ string matrix dyi_parseterms(string scalar txt, string scalar mode, string rowve
 			}
 		}
 		EFF = EFF \ (kind, strofreal(k), sub, jn, strofreal(w))
-		lab = kind + (obj != "" ? "_" + obj : "") + (sub != dsub ? "_" + sub : "") + (jn == "-1" & any(("ego", "egopop", "egodeg") :== kind) ? "_leave" : (jn == "1" & any(("diff", "same", "alter", "sim", "tie", "size", "alterpop", "alterdeg") :== kind) ? "_join" : "")) + (w > 0 ? "_w" + strofreal(win[w]) : "")
+		lab = kind + (obj != "" ? "_" + obj : "") + (sub != dsub ? "_" + sub : "") + (jn == "-1" & any(("ego", "egopop", "egodeg") :== kind) ? "_leave" : (jn == "1" & any(("diff", "same", "alter", "sim", "tie", "size", "alterpop", "alterdeg", "inertia", "dyad", "dyadXdiff", "dyadXego", "sizeXdiff", "sizeXego") :== kind) ? "_join" : "")) + (w > 0 ? "_w" + strofreal(win[w]) : "")
 		labs = labs \ lab
 	}
 	if (rows(EFF) == 0) dyi_err("nwdynami: give at least one effect in terms()")
@@ -2520,10 +2549,29 @@ real matrix dyi_pastw(real matrix HP, real scalar now, real rowvector WIN, real 
 	return(PW)
 }
 
+/* the past-interaction networks as they are just after time now: an interaction that began exactly a window ago has expired (dyi_pastw() still counts it) */
+real matrix dyi_pastw_after(real matrix HP, real scalar now, real rowvector WIN, real scalar n)
+{
+	real matrix PW, M
+	real scalar w, r
+	PW = J(n, n * cols(WIN), 0)
+	for (w = 1; w <= cols(WIN); w++) {
+		M = J(n, n, 0)
+		for (r = 1; r <= rows(HP); r++) {
+			if (HP[r, 1] > now - WIN[w]) {
+				M[HP[r, 2], HP[r, 3]] = M[HP[r, 2], HP[r, 3]] + HP[r, 4]
+				if (HP[r, 2] != HP[r, 3]) M[HP[r, 3], HP[r, 2]] = M[HP[r, 3], HP[r, 2]] + HP[r, 4]
+			}
+		}
+		PW[., ((w - 1) * n + 1)..(w * n)] = M
+	}
+	return(PW)
+}
+
 real matrix dyi_run(string scalar mode, real matrix EV, real matrix OPP, real matrix ATT, real matrix NETS, string matrix EFF, real scalar n, real scalar nrowsmax, real rowvector WIN)
 {
-	real matrix G, PAST, R, S, PW, HP
-	real scalar e, ne, tprev, dt, a, b, incr, type, joink, r, i, j, P, nr
+	real matrix G, PAST, R, S, PW, HP, PWs
+	real scalar e, ne, tprev, dt, a, b, incr, type, joink, r, i, j, P, nr, s0, nx
 	real rowvector cands
 
 	P = rows(EFF)
@@ -2540,6 +2588,26 @@ real matrix dyi_run(string scalar mode, real matrix EV, real matrix OPP, real ma
 		type = EV[e, 1]; dt = EV[e, 2] - tprev; a = EV[e, 3]; b = EV[e, 4]; incr = EV[e, 5]
 		if (cols(WIN) > 0 & rows(HP) > 0) PW = dyi_pastw(HP, EV[e, 2], WIN, n)
 		if (mode == "rate") {
+			if (dt > 0 & cols(WIN) > 0) {
+				/* a window of the past interactions expires inside the interval: the statistics change there, so the interval is split (as in goldfish) */
+				s0 = tprev
+				PWs = dyi_pastw_after(HP, s0, WIN, n)
+				nx = dyi_nextexpiry(HP, s0, WIN)
+				while (!missing(nx) & nx < EV[e, 2]) {
+					if (nr + n + 2 > nrowsmax) {
+						R = R \ J(nrowsmax, 4 + P, .)
+						nrowsmax = 2 * nrowsmax
+					}
+					for (i = 1; i <= n; i++) {
+						nr++
+						R[nr, .] = (e, i, 0, nx - s0, dyi_ratestat_i(i, G, ATT, NETS, PAST, PWs, EFF, n))
+					}
+					s0 = nx
+					PWs = dyi_pastw_after(HP, s0, WIN, n)
+					nx = dyi_nextexpiry(HP, s0, WIN)
+				}
+				dt = EV[e, 2] - s0
+			}
 			if (type == 1) {
 				if (dt > 0) {
 					for (i = 1; i <= n; i++) {
@@ -2577,6 +2645,24 @@ real matrix dyi_run(string scalar mode, real matrix EV, real matrix OPP, real ma
 		if (nr + n + 2 > nrowsmax) {
 			R = R \ J(nrowsmax, 4 + P, .)
 			nrowsmax = 2 * nrowsmax
+		}
+	}
+	if (mode == "rate" & cols(WIN) > 0) {
+		/* goldfish goes on until the last window has expired: the intervals after the last event up to each expiry are right-censored intervals of the rate model */
+		s0 = tprev
+		nx = dyi_nextexpiry(HP, s0, WIN)
+		while (!missing(nx)) {
+			PWs = dyi_pastw_after(HP, s0, WIN, n)
+			if (nr + n + 2 > nrowsmax) {
+				R = R \ J(nrowsmax, 4 + P, .)
+				nrowsmax = 2 * nrowsmax
+			}
+			for (i = 1; i <= n; i++) {
+				nr++
+				R[nr, .] = (ne, i, 0, nx - s0, dyi_ratestat_i(i, G, ATT, NETS, PAST, PWs, EFF, n))
+			}
+			s0 = nx
+			nx = dyi_nextexpiry(HP, s0, WIN)
 		}
 	}
 	return(R[1::nr, .])

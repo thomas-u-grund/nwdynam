@@ -57,7 +57,7 @@ di as text "PASS fits"
 * 4. refusals
 rcof "nwdynami, nodea(a) nodeb(b) start(s) end(e) submodel(choice) terms(size) nointercept" == 198
 rcof "nwdynami, nodea(a) nodeb(b) start(s) end(e) submodel(choice) terms(ego age) actors(actors)" == 198
-rcof "nwdynami, nodea(a) nodeb(b) start(s) end(e) submodel(rate) terms(inertia) actors(actors)" == 198
+rcof "nwdynami, nodea(a) nodeb(b) start(s) end(e) submodel(rate) terms(inertia) actors(actors)" == 0
 rcof "nwdynami, nodea(a) nodeb(b) start(s) end(e) submodel(rate) terms(foo) actors(actors)" == 198
 rcof "nwdynami, nodea(a) nodeb(b) start(s) end(e) submodel(rate) terms(size) " == 0
 rcof "nwdynami, nodea(a) nodeb(b) start(s) end(e) submodel(choice) terms(diff age)" == 198

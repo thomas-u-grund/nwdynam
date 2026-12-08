@@ -668,7 +668,7 @@ program nwdynam, eclass
 	local __nwdynam_weightedrecip = 0
 	local __nwdynam_weightedindeg = 0
 	local __nwdynam_weightedoutdeg = 0
-	// transform(effect fn ...): goldfish's transformFun for the weighted effects; fn is sqrt or log1p
+	// transform(effect fn ...): goldfish's transformFun for the weighted effects; fn is sqrt, log1p, square or cube
 	if `"`transform'"' != "" {
 		local __nwdynam_tw : word count `transform'
 		if mod(`__nwdynam_tw', 2) {
@@ -678,15 +678,15 @@ program nwdynam, eclass
 		forvalues __nwdynam_ti = 1(2)`__nwdynam_tw' {
 			local __nwdynam_te : word `__nwdynam_ti' of `transform'
 			local __nwdynam_tf : word `=`__nwdynam_ti' + 1' of `transform'
-			if !inlist("`__nwdynam_te'", "weightedinertia", "weightedrecip", "weightedindeg", "weightedoutdeg") | !inlist("`__nwdynam_tf'", "sqrt", "log1p") {
-				di as error "{p 0 0 2}transform(): the effects are weightedinertia, weightedrecip, weightedindeg and weightedoutdeg, the functions sqrt and log1p.{p_end}"
+			if !inlist("`__nwdynam_te'", "weightedinertia", "weightedrecip", "weightedindeg", "weightedoutdeg") | !inlist("`__nwdynam_tf'", "sqrt", "log1p", "square", "cube") {
+				di as error "{p 0 0 2}transform(): the effects are weightedinertia, weightedrecip, weightedindeg and weightedoutdeg, the functions sqrt, log1p, square and cube.{p_end}"
 				error 198
 			}
 			if "``__nwdynam_te''" == "" {
 				di as error "{p 0 0 2}transform(): {bf:`__nwdynam_te'} is not an effect of this model; name it as an option as well.{p_end}"
 				error 198
 			}
-			local __nwdynam_tcode = cond("`__nwdynam_tf'" == "sqrt", 2, 3)
+			local __nwdynam_tcode = cond("`__nwdynam_tf'" == "sqrt", 2, cond("`__nwdynam_tf'" == "log1p", 3, cond("`__nwdynam_tf'" == "square", 4, 5)))
 			local __nwdynam_tset_`__nwdynam_te' = `__nwdynam_tcode'
 		}
 	}
