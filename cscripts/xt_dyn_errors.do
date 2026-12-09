@@ -181,7 +181,9 @@ xt_err 198 nwdynam wu, submodel(choice_coordination) intercept
 di as text "{hline 60}"
 di as text "Block D: covariates and tie()"
 di as text "{hline 60}"
-xt_err 109 nwdynam w40, same(sx)
+* same() takes a string variable since 1.8 (only equality matters); the other covariate options refuse it
+quietly nwdynam w40, same(sx)
+assert e(cmd) == "nwdynam"
 xt_err 109 nwdynam w40, alter(sx)
 xt_err 109 nwdynam w40, submodel(rate) ego(sx)
 xt_err 109 nwdynam w40, egoalterint(x sx)
