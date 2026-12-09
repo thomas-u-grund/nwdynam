@@ -70,12 +70,18 @@ max{p_end}
 {p2col :{bf:size}}the group size; identity (default), squared, dummy (more than two members){p_end}
 {p2col :{bf:egopop}, {bf:egodeg}}rate: the actor's number of earlier interaction partners (past-interaction network degree); normalized (default), identity, centered; default joining{p_end}
 {p2col :{bf:alterpop}, {bf:alterdeg}}the members' degrees in the past-interaction network; mean_normalized (default), mean, mean_centered, min, max{p_end}
-{p2col :{bf:inertia}}choice: the actor's earlier interactions with the members; proportion (default), count, presence, min, mean, max{p_end}
-{p2col :{bf:dyad}}choice: 1 when the candidate is a group of one actor{p_end}
+{p2col :{bf:inertia}}the actor's earlier interactions with the members; proportion (default), count, presence, min, mean, max{p_end}
+{p2col :{bf:dyad}}choice: 1 when the candidate is a group of one actor; rate: 1 when the actor is in a group of two (leaving){p_end}
+{p2col :{bf:dyadXdiff} {it:var}}{bf:diff} when the other group has exactly one member (rate: the actor is in a group of two), else 0; averaged_sum (default), mean, min, max{p_end}
+{p2col :{bf:dyadXego} {it:var}}the actor's value when the other group has exactly one member (rate: the actor is in a group of two), else 0; identity (default), squared, centered, normalized{p_end}
+{p2col :{bf:sizeXdiff} {it:var}}{bf:diff} times the number of other members (rate: times the size of the actor's group); averaged_sum (default), mean, min, max{p_end}
+{p2col :{bf:sizeXego} {it:var}}the actor's value times the number of other members (rate: times the size of the actor's group); identity (default), squared, centered, normalized{p_end}
 {p2colreset}{...}
 
 {pstd}
 {bf:window(}{it:#}{bf:)} limits the past-interaction network to the interactions that began less than # time units before; it applies to inertia, alterpop, alterdeg, egopop and egodeg.
+In the rate sub-model the intervals between events are split where a window expires, so that the statistics change there.
+In the rate sub-model the effects of the groups (all except {bf:intercept}, {bf:ego}, {bf:egopop} and {bf:egodeg}) apply to leaving ({bf:-1}, the default); joining ({bf:1}) gives a statistic of 0.
 
 {pstd}
 The rate sub-model is fitted as a Poisson regression of the events on the statistics with the length of the intervals between events as exposure, and the choice sub-model as a

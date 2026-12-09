@@ -87,7 +87,7 @@ Option & C & R & K & Effect (Chapter~\ref{ch:effects})\\
 
 These options follow arguments of the estimation function of \goldfish{} (\texttt{estimate()}) or the model formula.
 \begin{description}[style=nextline,nosep]
-  \item[\opt{transform(effect fn \ldots)}] Applies a function, \texttt{sqrt} or \texttt{log1p}, to the count of the named weighted effect (\opt{weightedinertia}, \opt{weightedrecip}, \opt{weightedindeg}, \opt{weightedoutdeg}); \goldfish{}'s \texttt{transformFun}. The value of the tie $v$ enters the statistic as $\sqrt{v}$ or $\log(1+v)$.
+  \item[\opt{transform(effect fn \ldots)}] Applies a function, \texttt{sqrt}, \texttt{log1p}, \texttt{square} or \texttt{cube}, to the count of the named weighted effect (\opt{weightedinertia}, \opt{weightedrecip}, \opt{weightedindeg}, \opt{weightedoutdeg}); \goldfish{}'s \texttt{transformFun}. The value of the tie $v$ enters the statistic as $\sqrt{v}$, $\log(1+v)$, $v^2$ or $v^3$.
   \item[\opt{tertiusagg(fn)}] The way \opt{tertius()} combines the covariate of the in-neighbours: \texttt{mean} (the default), \texttt{sum}, \texttt{max} or \texttt{min}; \goldfish{}'s \texttt{aggregateFun}. Not with \opt{tertiuswindow()}.
   \item[\opt{fix(effect=value \ldots)}] Keeps the named coefficients at the given values and estimates the others; \goldfish{}'s \texttt{fixedParameters}. A fixed coefficient has no standard error; \texttt{e(fixed)} lists the fixed effects.
   \item[\opt{scorefrom(\#)}, \opt{scoreto(\#)}] Events before the time \opt{scorefrom()} update the network but do not enter the likelihood; events after \opt{scoreto()} are left out; \goldfish{}'s \texttt{startTime} and \texttt{endTime}. \opt{scorefrom()} is not available with \opt{intercept}, \opt{opportunities()} or the coordination sub-model.

@@ -139,7 +139,8 @@ Stata's estimation commands{p_end}
 {synopt:{opt netterms(terms)}}choice and choice_coordination sub-models - effects on other networks (tie, closure effects, mixed closures with two networks) and {opt tertiusdiff}, each with its own
 {opt window()}, {opt weighted} and {opt ignorerep}; see {bf:Effects on other networks} below{p_end}
 {synopt:{opt replacenets(netlist)}}event networks of {opt netterms()} whose event values are new values of the dyad (a dyadic covariate that changes over time) instead of increments{p_end}
-{synopt:{opt transform(effect fn ...)}}weighted effects - apply {it:fn} ({bf:sqrt} or {bf:log1p}) to the count of the named weighted effect ({bf:weightedinertia}, {bf:weightedrecip},
+{synopt:{opt transform(effect fn ...)}}weighted effects - apply {it:fn} ({bf:sqrt}, {bf:log1p}, {bf:square} or {bf:cube})
+to the count of the named weighted effect ({bf:weightedinertia}, {bf:weightedrecip},
 {bf:weightedindeg}, {bf:weightedoutdeg}); goldfish's {it:transformFun}{p_end}
 {synopt:{opt tertiusagg(fn)}}{opt tertius()} - aggregate the attribute of the in-neighbours by {bf:mean} (default), {bf:sum}, {bf:max} or {bf:min}; goldfish's {it:aggregateFun}; not with
 {opt tertiuswindow()}{p_end}

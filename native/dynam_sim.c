@@ -75,7 +75,7 @@
 
 typedef int64_t nwint;
 
-#define DYNAM_PROTOCOL 6   /* 6 adds the effect slots totaldeg and the extra terms XT_DINERTIA..XT_RRR; a blob of protocol 5 is still read as before */
+#define DYNAM_PROTOCOL 7   /* 6 adds the effect slots totaldeg and the extra terms XT_DINERTIA..XT_RRR; 7 adds the transformations square and cube of the weighted counts (weight flags 4 and 5); a blob of protocol 5 or 6 is still read as before */
 #define NOWIN 1e300
 #define HDR 42
 #define XMAXL 16
@@ -877,7 +877,7 @@ static double xt_stat(const Spec *sp, const State *st, int t, nwint a, nwint b) 
 /* ------------------------------------------------------------------
    Statistics of one candidate vector. X is P x n (row k = k-th active effect)
    ------------------------------------------------------------------ */
-/* weighted effects with a transformation (goldfish transformFun): the weight flag is 1 = counts, 2 = sqrt of the count, 3 = log(1 + count) */
+/* weighted effects with a transformation (goldfish transformFun): the weight flag is 1 = counts, 2 = sqrt of the count, 3 = log(1 + count), 4 = count^2, 5 = count^3 (protocol 7) */
 /* tertius with another aggregation (goldfish aggregateFun): act code 3 = sum, 4 = max, 5 = min of the attribute over the in-neighbours (0 for none) */
 static void tertius_agg(const Spec *sp, const State *st, int code, double *x) {
 	nwint n = sp->n, a, j;
@@ -902,7 +902,9 @@ static void wtransform(double code, double *x, nwint n) {
 	nwint j;
 	if (code < 1.5) return;
 	if (code < 2.5) for (j = 0; j < n; j++) x[j] = sqrt(x[j] > 0.0 ? x[j] : 0.0);
-	else for (j = 0; j < n; j++) x[j] = log(1.0 + (x[j] > 0.0 ? x[j] : 0.0));
+	else if (code < 3.5) for (j = 0; j < n; j++) x[j] = log(1.0 + (x[j] > 0.0 ? x[j] : 0.0));
+	else if (code < 4.5) for (j = 0; j < n; j++) x[j] = x[j] * x[j];
+	else for (j = 0; j < n; j++) x[j] = x[j] * x[j] * x[j];
 }
 
 static void choice_stats(const Spec *sp, const State *st, nwint s, double *X, double *tmp) {
@@ -1443,7 +1445,7 @@ static int spec_read(Spec *sp, nwint L) {
 		SF_vdata(1, (ST_int)(g_voff + i + 1), &v);
 		sp->blob[i] = v;
 	}
-	if (L < HDR || ((int)sp->blob[0] != 5 && (int)sp->blob[0] != DYNAM_PROTOCOL)) return 198;
+	if (L < HDR || ((int)sp->blob[0] != 5 && (int)sp->blob[0] != 6 && (int)sp->blob[0] != DYNAM_PROTOCOL)) return 198;
 	sp->model = (int)sp->blob[1];
 	sp->n = (nwint)sp->blob[2];
 	sp->N = (nwint)sp->blob[3];
