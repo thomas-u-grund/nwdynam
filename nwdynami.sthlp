@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.12.2  08dec2026 author: Thomas Grund}{...}
+{* *! version 1.13.0  09dec2026 author: Thomas Grund}{...}
 {vieweralsosee "nwdynam" "help nwdynam"}{...}
 {viewerjumpto "Syntax" "nwdynami##syntax"}{...}
 {viewerjumpto "Effects" "nwdynami##effects"}{...}
@@ -24,6 +24,9 @@ interactions between two actors with a start and an end time, for example the co
 with each other form a group; an actor who interacts with nobody is alone. The model describes how actors join and leave groups: in the {bf:rate}
 sub-model every actor has an exponential rate at which it joins a group (when alone) or leaves one (when in a group), and in the {bf:choice}
 sub-model an actor who joins chooses among the existing groups, including the actors that are alone, with a multinomial logit on the characteristics of the group.
+
+{pstd}
+All 32 combinations of effect and sub-model of the goldfish model {it:DyNAMi} are available (14 effects of the choice sub-model and 18 of the rate sub-model; see {bf:Effects}).
 
 {pstd}
 The command works on the interactions in memory, one row per interaction: {opt nodea()} and {opt nodeb()} are the actor numbers (integers from 1 to the number of
@@ -103,4 +106,4 @@ conditional logit over the candidate groups; the log likelihood, standard errors
 {pstd}Elmer, T., K. Chaitanya, P. Purwar, and C. Stadtfeld. 2019. The validity of RFID badges measuring face-to-face interactions. Behavior Research Methods 51(5): 2120-2138.{p_end}
 
 {hline}
-{pstd}{it:nwdynam version 1.12.2, 8 December 2026}{p_end}{* nwversion}
+{pstd}{it:nwdynam version 1.13.0, 9 December 2026}{p_end}{* nwversion}

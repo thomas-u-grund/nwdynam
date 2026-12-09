@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.12.2  08dec2026 author: Thomas Grund}{...}
+{* *! version 1.13.0  09dec2026 author: Thomas Grund}{...}
 {marker topic}
 {helpb nwtopical##models:Statistical models (separate packages)}
 
@@ -230,4 +230,4 @@ See {help nwdynam##plugin:compiled plugin and Mata library}, {help nwdynam##manu
 {p 4 14 2}Help: {help nwdynam}{p_end}
 
 {hline}
-{pstd}{it:nwdynam version 1.12.2, 8 December 2026}{p_end}{* nwversion}
+{pstd}{it:nwdynam version 1.13.0, 9 December 2026}{p_end}{* nwversion}

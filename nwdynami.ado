@@ -1,4 +1,4 @@
-*! version 1.12.2  08dec2026 nwdynami: dynamic network actor models for interaction groups (DyNAM-i)
+*! version 1.13.0  09dec2026 nwdynami: dynamic network actor models for interaction groups (DyNAM-i)
 * Copyright (C) 2026 Thomas U. Grund
 * nwdynami is free software under the GNU General Public License, version 3 (file LICENSE). It follows the model "DyNAMi" of the R package
 * goldfish (Hoffman, Block, Snijders and Stadtfeld 2020; James Hollway, Christoph Stadtfeld, Marion Hoffman, Alvaro Uzaheta and contributors; GPL (>= 3)).
