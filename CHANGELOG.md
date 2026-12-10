@@ -14,7 +14,7 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 - **A plugin that exists but cannot be loaded is reported as such.** The message now quotes the system's own load error (for example that the C library of the computer is too old) and says to compile the plugin on this computer with `nwinstall, buildplugin(nwdynam)` (needs a C compiler: gcc and make on Linux) and points to the installation page https://nwcommands.org/nwdynam/install/. Before, such a file was reported as "too old for this version". "Too old" stays for a true version mismatch, and the message for a missing plugin file gives the same advice. nwdynam has no slower fallback; every fit needs the plugin.
-- **The Linux plugin loads on Ubuntu 22.04.** It is now built on Ubuntu 22.04, so it needs a C library (glibc) no newer than 2.34; the build checks this. Before, the file could be built against a newer glibc and fail to load on Ubuntu 22.04 and similar systems.
+- **The Linux plugin loads on Ubuntu 22.04.** It is now built on Ubuntu 22.04 and runs on systems with glibc 2.14 or newer. Before, the file could be built against a newer glibc and fail to load on Ubuntu 22.04 and similar systems.
 
 ## [1.13.0] - 2026-12-09
 
