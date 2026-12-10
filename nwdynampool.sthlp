@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.13.0  09dec2026 author: Thomas Grund}{...}
+{* *! version 1.13.1  10dec2026 author: Thomas Grund}{...}
 {vieweralsosee "nwdynam" "help nwdynam"}{...}
 {title:Title}
 
@@ -42,4 +42,4 @@ includes the gap; use a small {opt gap()} (smaller than the time units of intere
 {opt frame(name)} the name of the frames (default {bf:pool}); {opt replace} overwrites existing frames.
 
 {hline}
-{pstd}{it:nwdynam version 1.13.0, 9 December 2026}{p_end}{* nwversion}
+{pstd}{it:nwdynam version 1.13.1, 10 December 2026}{p_end}{* nwversion}

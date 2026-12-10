@@ -16,7 +16,7 @@ run_one() {
   { echo "capture program drop nwinstall"; echo "sysdir set PLUS \"$tmp/plus_$t\""; echo "adopath ++ \"$NWCORE\""; echo "adopath ++ \"$NWCORE/lib\""; echo "adopath ++ \"$PWD\""; echo "adopath ++ \"$PWD/lib\""; echo "adopath ++ \"$PWD/lib/plugins/macos\""; echo "do cscripts/$t.do"; } > $tmp/run_$t.do
   $STATA -e do $tmp/run_$t.do > /dev/null 2>&1
   printf '%-34s PASS lines: %3s   errors: %s\n' $t "$(grep -c -E 'PASS|ALL OK|ALL TESTS PASSED' run_$t.log)" "$(grep -E '^r\([0-9]+\)' run_$t.log | sort -u | tr '\n' ' ')" > $tmp/res_$t.txt
-  rm -f run_$t.log
+  if [[ -n $LOGDIR ]]; then mv run_$t.log $LOGDIR/; else rm -f run_$t.log; fi
 }
 running=0
 for t in $tests; do
