@@ -155,4 +155,34 @@ nwdynami, `base' submodel(rate) terms("intercept 1 | dyadXdiff age | sizeXego ag
 nwdynami, `base' submodel(choice) terms("dyadXdiff age | sizeXdiff age | dyad")
 nwdynamisim, nsim(2) frame(simg) seed(5)
 frame simg: assert _N > 10
+* a term that is collinear with the others (here inertia is the indicator of being in a group, as every actor in a group has interacted with all
+* its members) is shown as omitted and the output says why; a model without such a term gets no note
+tempfile __lg
+capture log close __om
+quietly log using "`__lg'", text replace name(__om)
+nwdynami, `base' submodel(rate) terms("intercept 1 | inertia window(50)")
+quietly log close __om
+assert el(e(b), 1, 2) == 0 & el(e(V), 2, 2) == 0
+local __found 0
+tempname __fh
+file open `__fh' using "`__lg'", read text
+file read `__fh' __line
+while r(eof) == 0 {
+	if strpos(`"`macval(__line)'"', "left out") & strpos(`"`macval(__line)'"', "collinearity") local __found 1
+	file read `__fh' __line
+}
+file close `__fh'
+assert `__found' == 1
+quietly log using "`__lg'", text replace name(__om)
+nwdynami, `base' submodel(rate) terms("inertia window(50)")
+quietly log close __om
+local __found 0
+file open `__fh' using "`__lg'", read text
+file read `__fh' __line
+while r(eof) == 0 {
+	if strpos(`"`macval(__line)'"', "left out") local __found 1
+	file read `__fh' __line
+}
+file close `__fh'
+assert `__found' == 0
 di as text "ALL OK test_nwdynami_gaps"
