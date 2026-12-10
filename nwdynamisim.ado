@@ -1,4 +1,4 @@
-*! version 1.13.1  10dec2026 nwdynamisim: simulate groups of interaction from fitted nwdynami models (DyNAM-i)
+*! version 1.13.2  10dec2026 nwdynamisim: simulate groups of interaction from fitted nwdynami models (DyNAM-i)
 * Copyright (C) 2026 Thomas U. Grund
 * nwdynamisim is free software under the GNU General Public License, version 3 (file LICENSE).
 capture program drop nwdynamisim

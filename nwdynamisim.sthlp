@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.13.1  10dec2026 author: Thomas Grund}{...}
+{* *! version 1.13.2  10dec2026 author: Thomas Grund}{...}
 {vieweralsosee "nwdynami" "help nwdynami"}{...}
 {title:Title}
 
@@ -40,4 +40,4 @@ the frame {it:frame}{cmd:_pairs} ({it:rep}, {it:actor_a}, {it:actor_b}, {it:star
 {pstd}Thomas U. Grund
 
 {hline}
-{pstd}{it:nwdynam version 1.13.1, 10 December 2026}{p_end}{* nwversion}
+{pstd}{it:nwdynam version 1.13.2, 10 December 2026}{p_end}{* nwversion}

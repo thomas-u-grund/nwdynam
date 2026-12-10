@@ -1,6 +1,6 @@
 # nwdynam
 
-<!--version-->**Version 1.13.1** (released 10 December 2026)<!--/version-->
+<!--version-->**Version 1.13.2** (released 10 December 2026)<!--/version-->
 
 Dynamic network actor models (DyNAM) for Stata, after the R package `goldfish`. Part of the [nwcommands](https://nwcommands.org) family of Stata packages for network analysis.
 

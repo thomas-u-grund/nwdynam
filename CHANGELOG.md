@@ -3,7 +3,7 @@
 All notable changes to nwdynam are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project uses [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.13.2] - 2026-12-10
 
 ### Changed
 - `nwdynami`: when a term is left out of the fit because of collinearity (it shows as omitted with a zero coefficient), the output now says so and why. Example: in a rate model with `inertia window(50)` together with `intercept 1`, the effect `inertia_w50` was shown as omitted without a word. In data where every actor in a group has already interacted with all members of the group (for instance groups that consist of one pair), `inertia` equals the indicator of being in a group, so it cannot be told apart from the intercept terms. Estimates, standard errors and log likelihoods are unchanged.
