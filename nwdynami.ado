@@ -211,5 +211,17 @@ program define nwdynami, eclass
 	di as txt "DyNAM-i, `submodel' sub-model" _col(50) "Events: " as res `nev'
 	di as txt "Actors: " as res `n' as txt _col(50) "Log likelihood: " as res %10.4f `ll'
 	ereturn display, level(`level')
+	// terms that Stata left out of the fit: say why
+	tempname __nwi_bb __nwi_vv
+	matrix `__nwi_bb' = e(b)
+	matrix `__nwi_vv' = e(V)
+	local __nwi_om ""
+	local __nwi_cn : colnames `__nwi_bb'
+	forvalues __nwi_k = 1/`: word count `__nwi_cn'' {
+		if `__nwi_bb'[1, `__nwi_k'] == 0 & `__nwi_vv'[`__nwi_k', `__nwi_k'] == 0 local __nwi_om `__nwi_om' `: word `__nwi_k' of `__nwi_cn''
+	}
+	if "`__nwi_om'" != "" {
+		di as txt "{p 0 6 2}Note: {bf:`__nwi_om'} left out (shown as omitted) because of collinearity: its statistic is a constant or can be written from the other terms and the intercept in these data. For example {bf:inertia} equals the indicator of being in a group when every actor has already interacted with all the members of the group they are in. The other estimates are those of the model without the term.{p_end}"
+	}
 	if "`frame'" != "" di as txt "Prepared events (dependent, exogenous, past interaction) in frame " as res "`frame'" as txt "."
 end
