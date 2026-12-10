@@ -502,7 +502,7 @@ void dynam_rateint_newton(transmorphic f, real rowvector theta0, transmorphic a1
 
 	The plugin must exist and speak the protocol of this package (DynamNat::open() asks it with code 99):
 	  r(601)  the plugin file for this platform is not installed
-	  r(3495) the installed plugin is too old for this version of nwdynam (or cannot be loaded)
+	  r(3495) the installed plugin is too old for this version of nwdynam (a plugin file that cannot be loaded gets its own message)
 	Both stop the command with a message; the Mata evaluators of the earlier versions survive only as reference code of
 	the test suite (cscripts/ref_dynam_mata.do).
 */
@@ -525,15 +525,44 @@ class DynamNat {
 
 real scalar DYNAM_PROTOCOL_NEEDED() return(5)   // the oldest plugin protocol that runs a fit; fits that use totaldeg or the decay and recency terms need 6, those with the transformations square or cube 7
 
+/* The system's message when the plugin file cannot be loaded (Stata prints it, e.g. "libc.so.6: version `GLIBC_2.38' not found"):
+   the load is repeated with output into a scratch log. Returns "" when nothing could be read. */
+string scalar DynamPluginLoadMsg(string scalar plugin)
+{
+	string scalar f, line, msg
+	real scalar fh
+	f = st_tempfilename()
+	stata("capture log close __nwdynam_pl")
+	stata("capture quietly log using " + char(34) + f + char(34) + ", text replace name(__nwdynam_pl)")
+	stata("capture noisily program dynamnative, plugin using(" + char(34) + plugin + char(34) + ")")
+	stata("capture log close __nwdynam_pl")
+	msg = ""
+	if (fileexists(f)) {
+		fh = fopen(f, "r")
+		while ((line = fget(fh)) != J(0, 0, "")) {
+			line = strtrim(line)
+			if (line == "" | substr(line, 1, 3) == "***" | strpos(line, "log:") == 1) continue
+			if (strpos(line, "program dynamnative") > 0 | strpos(line, "capture") == 1 | strpos(line, "name:") == 1 | strpos(line, "opened on:") > 0) continue
+			// a long log line is continued on the next line after "> "
+			if (substr(line, 1, 2) == "> ") msg = msg + substr(line, 3)
+			else msg = msg + (msg == "" ? "" : " ") + line
+		}
+		fclose(fh)
+		unlink(f)
+	}
+	if (strlen(msg) > 300) msg = substr(msg, 1, 300)
+	return(subinstr(subinstr(msg, "{", "("), "}", ")"))
+}
+
 void DynamNat::open() {
-	string scalar p, fname, q
+	string scalar p, fname, q, msg
 	real scalar rc, junk, ver
 
 	isopen = 0
 	fname = DynamNativePluginFilename()
 	p = DynamNativePluginPath()
 	if (p == "" | !fileexists(p)) {
-		errprintf("{p 0 0 2}nwdynam: the compiled plugin {bf:%s} was not found. nwdynam fits every model with this plugin and has no Mata fallback; reinstall the package with {bf:net install nwdynam, replace}.{p_end}\n", fname)
+		errprintf("{p 0 0 2}nwdynam: the compiled plugin {bf:%s} was not found. nwdynam fits every model with this plugin and has no Mata fallback. Reinstall the package with {bf:net install nwdynam, replace} or compile the plugin on this computer with {bf:nwinstall, buildplugin(nwdynam)} (needs a C compiler: gcc and make on Linux; see https://nwcommands.org/nwdynam/install/).{p_end}\n", fname)
 		exit(601)
 	}
 	origframe = st_framecurrent()
@@ -547,6 +576,12 @@ void DynamNat::open() {
 	q = char(34)
 	stata("capture program drop dynamnative")
 	stata("capture program dynamnative, plugin using(" + q + p + q + ")")
+	if (st_numscalar("c(rc)") != 0 & st_numscalar("c(rc)") != 110) {
+		msg = DynamPluginLoadMsg(p)
+		close()
+		errprintf("{p 0 0 2}nwdynam: the plugin file {bf:%s} exists but cannot be loaded on this computer%s. nwdynam fits every model with this plugin and has no Mata fallback. Compile the plugin on this computer with {bf:nwinstall, buildplugin(nwdynam)} (needs a C compiler: gcc and make on Linux; see https://nwcommands.org/nwdynam/install/).{p_end}\n", fname, (msg == "" ? "" : " (" + msg + ")"))
+		exit(3495)
+	}
 	// the zeros after the code are for plugins of version 1, which read three numbers before they look at the code (and crash
 	// on a shorter string); they answer 198 to code 99
 	rc = _stata("plugin call dynamnative v1 v2, " + q + "99 0 0 0 0 0 0" + q, 1)
@@ -556,7 +591,7 @@ void DynamNat::open() {
 	pluginver = ver
 	if (rc != 0 | !(ver == 5 | ver == 6 | ver == 7)) {
 		close()
-		errprintf("{p 0 0 2}nwdynam: the installed plugin {bf:%s} is too old for this version of nwdynam (or it cannot be loaded). Reinstall the package with {bf:net install nwdynam, replace}.{p_end}\n", fname)
+		errprintf("{p 0 0 2}nwdynam: the installed plugin {bf:%s} is too old for this version of nwdynam. Update it with {bf:net install nwdynam, replace}, or compile the plugin on this computer with {bf:nwinstall, buildplugin(nwdynam)} (needs a C compiler: gcc and make on Linux; see https://nwcommands.org/nwdynam/install/).{p_end}\n", fname)
 		exit(3495)
 	}
 }
