@@ -248,6 +248,43 @@ assert mreldif(m1, e(b)) > 1e-4
 quietly nwdynam net, inertia alter(x y) same(g h) change(x chg_x y chg_y g chg_g h chg_h)
 di as result "PASS: change() with lists (variables of any position)"
 
+* composition change (present(), compchange()) and change() together with a list: the goldfish-verified cases of dev/comp with one more
+* variable whose coefficient is fixed at 0 give the numbers of goldfish for the model without it (1e-6; coordination 1e-5)
+global COMPDIR `"`c(pwd)'/dev/comp"'
+quietly do dev/dynam_comp_crosscheck.do
+capture program drop cmpfix
+program cmpfix
+	args id tol
+	frame gf: quietly summarize estimate if case == "`id'" & term == "ll"
+	local gll = r(mean)
+	assert reldif(e(ll), `gll') < `tol'
+	frame gf: generate long __rn = _n
+	frame gf: quietly summarize __rn if case == "`id'" & term != "ll"
+	frame gf: local r0 = r(min)
+	frame gf: local kg = r(N)
+	forvalues j = 1/`kg' {
+		frame gf: local gb = estimate[`=`r0' + `j' - 1']
+		assert abs(el(e(b), 1, `j') - `gb') / (1 + abs(`gb')) < `tol'
+	}
+	frame gf: drop __rn
+	assert colsof(e(b)) == `kg' + 1
+end
+quietly runcase c07 choice "inertia alter(x y) change(x chg_x) fix(alter_y=0)" 1
+cmpfix c07 1e-6
+assert "`: colnames e(b)'" == "inertia alter_x alter_y"
+quietly runcase c06 rate "indeg ego(x y) intercept change(x chg_x) fix(ego_y=0)" 1
+cmpfix c06 1e-6
+quietly runcase c05 choice_coordination "inertia sim(x) alter(x y) fix(alter_y=0)" 0
+cmpfix c05 1e-5
+quietly runcase c02 choice "inertia same(g y) alter(x) fix(same_y=0)" 1
+cmpfix c02 1e-6
+* the same cases with the new variable free: the fit runs, the events add up to the log likelihood
+quietly runcase c07 choice "inertia alter(x y) change(x chg_x)" 1
+estat eventlik, frame(mcev)
+assert abs(r(ll_events) - e(ll)) < 1e-8
+frame drop mcev
+di as result "PASS: present(), compchange() and change() with lists (the goldfish-verified cases of dev/comp with a further variable at 0)"
+
 * ---- 4. error paths
 capture program drop rcof
 program rcof
