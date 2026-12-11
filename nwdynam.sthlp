@@ -33,12 +33,12 @@
 {opt commonreceiver}
 {opt four}
 {opt nodetrans}
-{opth same(varname)}
-{opth diff(varname)}
-{opth sim(varname)}
-{opth ego(varname)}
-{opth alter(varname)}
-{opth tertius(varname)}
+{opth same(varlist)}
+{opth diff(varlist)}
+{opth sim(varlist)}
+{opth ego(varlist)}
+{opth alter(varlist)}
+{opth tertius(varlist)}
 {opt egoalterint(varlist)}
 {opt inertiawindow(#)}
 {opt recipwindow(#)}
@@ -99,12 +99,12 @@ Stata's estimation commands{p_end}
 {synopt:{opt commonreceiver}}choice sub-model only - two-path closure (common receiver){p_end}
 {synopt:{opt four}}choice and choice_coordination sub-models - three-path closure{p_end}
 {synopt:{opt nodetrans}}all sub-models - embeddedness in transitive structures{p_end}
-{synopt:{opth same(varname)}}choice and choice_coordination sub-models - homophily on a per-actor covariate; may be a string variable{p_end}
-{synopt:{opth diff(varname)}}choice and choice_coordination sub-models - heterophily (absolute difference) on a per-actor covariate{p_end}
-{synopt:{opth sim(varname)}}choice and choice_coordination sub-models - homophily by similarity (negative absolute difference) on a per-actor covariate{p_end}
-{synopt:{opth ego(varname)}}rate sub-model only - the candidate's own covariate value, no comparison{p_end}
-{synopt:{opth alter(varname)}}choice and choice_coordination sub-models - the candidate receiver's own covariate value, no comparison{p_end}
-{synopt:{opth tertius(varname)}}all sub-models - mean covariate value of the candidate's own in-neighbors{p_end}
+{synopt:{opth same(varlist)}}choice and choice_coordination sub-models - homophily on a per-actor covariate; may be a string variable; several variables, one effect each{p_end}
+{synopt:{opth diff(varlist)}}choice and choice_coordination sub-models - heterophily (absolute difference) on per-actor covariates{p_end}
+{synopt:{opth sim(varlist)}}choice and choice_coordination sub-models - homophily by similarity (negative absolute difference) on per-actor covariates{p_end}
+{synopt:{opth ego(varlist)}}rate sub-model only - the candidate's own covariate value, no comparison{p_end}
+{synopt:{opth alter(varlist)}}choice and choice_coordination sub-models - the candidate receiver's own covariate value, no comparison{p_end}
+{synopt:{opth tertius(varlist)}}all sub-models - mean covariate value of the candidate's own in-neighbors{p_end}
 {synopt:{opt egoalterint(varlist)}}choice and choice_coordination sub-models - interaction of the sender's and candidate's own covariate values (exactly two numeric variables){p_end}
 
 {syntab:Windowed effects (real-time recency cutoff - self-activating, see Description)}
@@ -659,6 +659,33 @@ as the number of other actors the result is the full fit. {opt seed()} makes the
 sub-model of one-mode networks and cannot be combined with {opt opportunities()}; {cmd:e(controls)} holds #. An actor that is absent
 (see {opt present()} and {opt compchange()}) is dropped from the sampled set.
 
+{marker multicov}{...}
+{pstd}
+{bf:Several variables in one covariate option.} {opt same()}, {opt diff()}, {opt sim()}, {opt alter()}, {opt ego()} and
+{opt tertius()} take a list of numeric variables ({opt same()} also string variables). Every variable is an effect of its
+own with its own coefficient, as when {cmd:goldfish} repeats an effect with another variable
+({cmd:alter(nodes$gender) + alter(nodes$status)}); the sender, candidate and risk set of each effect are those of the option.
+For example, gender and status as covariates of the candidate receiver, and country and field as homophily terms:
+
+	{cmd:nwdynam mynet, inertia alter(gender status) same(country field)}
+
+{pstd}
+The coefficients are named {it:option}_{it:variable} ({cmd:alter_gender}, {cmd:alter_status}, {cmd:same_country}, {cmd:same_field}) as soon as
+an option has more than one variable; with one variable the name stays {cmd:alter}, {cmd:same}, as before, and the numbers are
+those of a call with a single variable. The first variable of a list takes the place of the option among the other effects; the
+other variables follow after all the other effects, in the order of the options {opt same()}, {opt diff()}, {opt sim()},
+{opt alter()}, {opt ego()}, {opt tertius()} and of the lists. Names longer than 32 characters are cut. A variable twice in one list
+is refused (error 198); the same variable under two options is fine ({cmd:alter(x) diff(x)}), also {cmd:same(g) alter(g)}.
+Each option keeps its rules: {opt same()}, {opt diff()}, {opt sim()} and {opt alter()} belong to the choice and
+choice_coordination sub-models, {opt ego()} to the rate sub-model, {opt tertius()} to all three; the restrictions of two-mode networks
+hold for every variable of a list. {opt fix()} names a coefficient by its name ({cmd:fix(alter_status=0)}); a coefficient fixed at 0 gives
+the model without that variable. {opt tertiuswindow()} needs {opt tertius()} with one variable. {opt egoalterint()} stays at exactly two variables.
+At most 24 variables beyond the first of each option are allowed in one call. With {opt change()} every variable of
+a list can be given (see below), and {opt controls()}, {opt opportunities()} with {opt oppframe()}, {opt present()}, {opt ignorerep(tertius)}
+and {opt tertiusagg()} work as with one variable ({opt ignorerep()} and {opt tertiusagg()} apply to every {opt tertius()} variable).
+The estimates are the same whatever the order of the variables in a list; only the order of the rows changes. After the fit
+{cmd:estat} and {cmd:nwdynamsim} use all effects.
+
 {marker tvc}{...}
 {pstd}
 {bf:Time-varying covariates.} As in {cmd:goldfish} (attribute change events linked to the nodes with
@@ -677,7 +704,7 @@ value of the covariate as the event value:
 
 {pstd}
 {opt change()} takes pairs of a covariate variable of the dataset and the name of its change network; several
-covariates change with {cmd:change(floor floorchg grade gradechg)}. The variable must be used by
+covariates change with {cmd:change(floor floorchg grade gradechg)}. The variable (any variable of a list in an option) must be used by
 {opt same()}, {opt diff()}, {opt sim()}, {opt ego()}, {opt alter()}, {opt tertius()} or
 {opt egoalterint()}; every effect that reads it then sees the value that holds at the time of each event, in
 the choice, the rate (also with {opt intercept}) and the choice_coordination sub-model. Actors are matched by
@@ -799,6 +826,12 @@ Reinstall the package with {bf:net install nwdynam, replace} (and restart Stata)
 	{cmd:. generate str6 deptname = cond(dept, "sales", "tech")}
 	{cmd:. nwdynam chat, inertia recip indeg same(deptname)}
 
+{pstd}Several covariates in one option, one coefficient each (the candidate's age and its tenure, homophily on the department and on a second grouping):{p_end}
+
+	{cmd:. generate tenure = mod(5 * _n, 11)}
+	{cmd:. generate site = mod(_n, 3)}
+	{cmd:. nwdynam chat, inertia alter(age tenure) same(dept site)}
+
 {pstd}Total degree, decayed counts (half-life 20 time units) and recency of the candidate:{p_end}
 
 	{cmd:. nwdynam chat, totaldeg inertiadecay(20) recency(continue)}
@@ -909,7 +942,7 @@ elapsed time between events, not just their order (combining {opt intercept} wit
 {synopt:{bf:e(title)}}sub-model-specific title string{p_end}
 {synopt:{bf:e(depvar)}}name of the event network fit{p_end}
 {synopt:{bf:e(submodel)}}{bf:choice}, {bf:rate} or {bf:choice_coordination}{p_end}
-{synopt:{bf:e(effects)}}space-separated list of the effects actually fit, in their fixed order{p_end}
+{synopt:{bf:e(effects)}}space-separated list of the effects actually fit, in their fixed order (a covariate option with several variables: {it:option}_{it:variable}){p_end}
 {synopt:{bf:e(ncompchange)}}number of join/leave events (only with {opt present()} or {opt compchange()}){p_end}
 {synopt:{bf:e(compchange)}}name of the join/leave network; {bf:e(present)} the variable of the presence at the start{p_end}
 {synopt:{bf:e(ties)}}{bf:none} (all times distinct), {bf:simultaneous} or {bf:sequential} (option){p_end}

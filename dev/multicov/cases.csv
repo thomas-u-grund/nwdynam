@@ -1,0 +1,20 @@
+"id","sub","opts","directed","inc","tolb","tolse","twomode","n1"
+"m01","choice","inertia same(g h) alter(x y)",1,0,1e-06,1e-06,0,0
+"m02","choice","inertia diff(x z) sim(y)",1,0,1e-06,1e-06,0,0
+"m03","choice","inertia indeg tertius(x y z)",1,0,1e-06,1e-06,0,0
+"m04","rate","indeg ego(x y) tertius(x z)",1,0,1e-06,1e-06,0,0
+"m05","rate","indeg ego(x y z) intercept",1,0,1e-06,1e-06,0,0
+"m06","choice_coordination","inertia same(g h) alter(x y) sim(x y)",0,0,1e-05,0.1,0,0
+"m07","choice","inertia same(g h) alter(x y)",1,0,1e-06,1e-06,0,0
+"m08","rate","indeg ego(x y)",1,1,1e-06,1e-06,0,0
+"m09","rate","indeg ego(x y) intercept",1,0,1e-06,1e-06,0,0
+"m10","choice","inertia tertius(x y) tertiusagg(sum)",1,0,1e-06,1e-06,0,0
+"m12","choice","inertia alter(x y) egoalterint(x y)",1,0,1e-06,1e-06,0,0
+"m13","choice","inertiawindow(8) recip same(g h) sim(x y)",1,0,1e-06,1e-06,0,0
+"m14","choice_coordination","inertia alter(x y) tertius(x y)",0,0,1e-05,0.1,0,0
+"m15","choice","inertia diff(g x) alter(y x)",1,0,1e-06,1e-06,0,0
+"m16","rate","indeg ego(y x) tertius(x z)",1,0,1e-06,1e-06,0,0
+"m17","choice","inertia alter(x y) tertius(x) tertiuswindow(6)",1,0,1e-06,1e-06,0,0
+"t01","choice","inertia alter(x y)",1,0,1e-06,1e-06,1,7
+"t02","rate","outdeg ego(x y)",1,0,1e-06,1e-06,1,7
+"t03","rate","outdeg ego(x y) intercept",1,0,1e-06,1e-06,1,7

@@ -3,6 +3,12 @@
 All notable changes to nwdynam are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **Several variables in one covariate option.** `same()`, `diff()`, `sim()`, `alter()`, `ego()` and `tertius()` take a list of numeric variables (`same()` also string variables), one effect per variable with its own coefficient and its own row in the output, as goldfish repeats an effect with another variable: `nwdynam net, inertia alter(gender status) same(country field)`. With more than one variable in an option the coefficients are named `option_variable` (`alter_gender`, `alter_status`, ...; cut at 32 characters); with one variable the name, the numbers (e(b), e(V), log likelihood) and the output are exactly those of 1.13.2. The first variable of a list takes the place of the option among the effects, the further variables follow behind all other effects. A variable twice in one list is refused (error 198), the same variable under two options is allowed. All sub-models (choice, rate also with `intercept`, choice_coordination), two-mode networks (`alter()`, `ego()`, `tertius()`), `change()` (any variable of a list), `controls()`, `opportunities()` with `oppframe()`, `present()`, `ignorerep(tertius)`, `tertiusagg()`, `fix()` (by the coefficient name), `estat` and `nwdynamsim` work with lists. `tertiuswindow()` needs a `tertius()` with one variable. At most 24 variables beyond the first of each option per call. `egoalterint()` stays at exactly two variables.
+- Plugin protocol 8 (only fits with several variables in an option are written with it; all other fits keep protocols 5 to 7, so an older plugin still runs them). Test `test_nwdynam_multicov` (19 cases against goldfish 1.6.12 with data and reference values in `dev/multicov`, made by `dev/dynam_multicov_crosscheck.R`; bit-identity of 30 one-variable calls with nwdynam 1.13.2, `dev/multicov/identity_ref.dta`; order of the variables, `fix()`, `estat`, `nwdynamsim`, `oppframe()`, error paths).
+
 ## [1.13.2] - 2026-12-10
 
 ### Changed

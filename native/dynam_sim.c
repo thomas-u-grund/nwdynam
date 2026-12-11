@@ -46,6 +46,12 @@
 	  then events: N rows of (sender, receiver, time, value, last-of-group flag), sorted by time (the caller sorts)
 	  of n values (same, diff, sim, alter/ego, tertius, egoalterint1, egoalterint2): the values at the start of the log,
 	  then the N x n opportunity matrix (only when [6] = 1), then the n x n matrix of tie() (only when [7] = 1).
+	  Protocol 8 adds, as the very last block (after the block of exogenous networks and extra terms), the additional covariate
+	  effects of a covariate option with several variables (same(g h), alter(x y), ...): K, then (kind, aggregation, ignoreRep) for
+	  each of the K effects, then K rows of n values. kind 1 same, 2 diff, 3 sim, 4 alter (choice, coordination) / ego (rate), 5 tertius
+	  (aggregation 0 = mean, 3 sum, 4 max, 5 min; no window). The effects are effect codes 200 + k, behind the extra terms, so their
+	  coefficients follow all other coefficients; the change events of their covariates have the covariate row 101 + k. Fits without
+	  such a block are written as protocol 5, 6 or 7 as before.
 
 	Composition change (as goldfish): the actors have a presence flag; an absent actor is not in the risk set (rate: the senders
 	of the hazard and of the normaliser; choice: the candidate receivers; coordination: both members of a pair), its statistics
@@ -75,12 +81,18 @@
 
 typedef int64_t nwint;
 
-#define DYNAM_PROTOCOL 7   /* 6 adds the effect slots totaldeg and the extra terms XT_DINERTIA..XT_RRR; 7 adds the transformations square and cube of the weighted counts (weight flags 4 and 5); a blob of protocol 5 or 6 is still read as before */
+#define DYNAM_PROTOCOL 8   /* 8 adds the block of additional covariate effects (several variables in same(), diff(), sim(), alter()/ego(), tertius(); effect codes 200 + k, change codes 101 + k); 6 adds the effect slots totaldeg and the extra terms XT_DINERTIA..XT_RRR; 7 adds the transformations square and cube of the weighted counts (weight flags 4 and 5); a blob of protocol 5 or 6 is still read as before */
 #define NOWIN 1e300
 #define HDR 42
 #define XMAXL 16
 #define XMAXT 32
 #define XMAXA 16
+#define XMAXC 24     /* additional covariate effects */
+#define XC_SAME 1
+#define XC_DIFF 2
+#define XC_SIM 3
+#define XC_ALTER 4   /* alter() of the choice sub-models, ego() of the rate sub-model */
+#define XC_TERT 5
 #define XT_TIE 1
 #define XT_TRANS 2
 #define XT_CYCLE 3
@@ -124,9 +136,12 @@ typedef struct {
 	double *opp;       /* N x n or NULL */
 	double *tie;       /* n x n or NULL */
 	double *blob;
-	int eff[64], P;    /* active effect slots (1-based; 100 + t = extra term t) and their number */
+	int eff[96], P;    /* active effect slots (1-based; 100 + t = extra term t) and their number */
 	int ign[20];       /* ignoreRep of the built-in effect slots */
 	int nxl, nxt, nxa;
+	int nxc;                    /* additional covariate effects: effect code 200 + k, change code 101 + k */
+	int xckind[XMAXC], xcagg[XMAXC], xcign[XMAXC];
+	const double *xcv[XMAXC];   /* each n (values at the start) */
 	XLayer xl[XMAXL];
 	XTermSpec xt[XMAXT];
 	const double *xattr[XMAXA];
@@ -156,6 +171,8 @@ typedef struct {
 	nwint ptr[5];
 	double *cv[7];                     /* the covariates as they are now (changed by the change events) */
 	double *cvbuf;
+	double *xcb;                       /* additional covariates now, nxc x n */
+	double *xct;                       /* tertius kind: sum of the attribute over the in-neighbours (mean aggregation), nxc x n */
 	nwint cpos;                        /* next change event */
 	char *pres;                        /* presence of the actors now, NULL = nobody ever absent (no composition change) */
 	nwint ppos;                        /* next composition change */
@@ -190,7 +207,7 @@ static void state_free(State *st) {
 	for (q = 0; q < 5; q++) free(st->W[q]);
 	free(st->tcache); free(st->tstat);
 	free(st->wInS); free(st->wInV); free(st->wOutS); free(st->wOutV);
-	free(st->AA); free(st->AtA); free(st->AAt); free(st->nt); free(st->tnum); free(st->lastS); free(st->lastR); free(st->cvbuf); free(st->pres);
+	free(st->AA); free(st->AtA); free(st->AAt); free(st->nt); free(st->tnum); free(st->lastS); free(st->lastR); free(st->cvbuf); free(st->pres); free(st->xcb); free(st->xct);
 	memset(st, 0, sizeof(State));
 }
 
@@ -212,6 +229,13 @@ static int state_init(const Spec *sp, State *st) {
 	st->cvbuf = (double *)malloc(7 * un * sizeof(double));
 	if (!st->cvbuf) return 909;
 	for (q = 0; q < 7; q++) { st->cv[q] = st->cvbuf + (size_t)q * un; memcpy(st->cv[q], sp->cov[q], un * sizeof(double)); }
+	if (sp->nxc > 0) {
+		int kk;
+		st->xcb = (double *)malloc((size_t)sp->nxc * un * sizeof(double));
+		st->xct = (double *)calloc((size_t)sp->nxc * un, sizeof(double));
+		if (!st->xcb || !st->xct) return 909;
+		for (kk = 0; kk < sp->nxc; kk++) memcpy(st->xcb + (size_t)kk * un, sp->xcv[kk], un * sizeof(double));
+	}
 	st->tv = (double *)calloc(nn, sizeof(double));
 	st->Ab = (char *)calloc(nn, 1);
 	st->inS = (double *)calloc(un, sizeof(double)); st->outS = (double *)calloc(un, sizeof(double));
@@ -368,6 +392,7 @@ static void apply_cell(const Spec *sp, State *st, nwint a, nwint b, double v) {
 	if (oa != na) {
 		flip_update(sp, st, a, b, na - oa);
 		if (st->tnum) st->tnum[b] += (na - oa) * st->cv[4][a];
+		if (st->xct) { int kk; for (kk = 0; kk < sp->nxc; kk++) if (sp->xckind[kk] == XC_TERT) st->xct[(size_t)kk * n + b] += (na - oa) * st->xcb[(size_t)kk * n + a]; }
 		st->Ab[a * n + b] = (char)na;
 	}
 	st->tv[a * n + b] = nw;
@@ -385,9 +410,20 @@ static void apply_event(const Spec *sp, State *st, nwint k) {
 /* change events (time-varying covariates): apply the next change event */
 static void apply_one_change(const Spec *sp, State *st) {
 	const double *c = sp->chg + 4 * st->cpos;
-	int q = ((int)c[0] % 10) - 1;
+	int q;
 	nwint a = (nwint)c[1] - 1, b, n = st->n;
-	double old = st->cv[q][a], nw = c[3];
+	double old, nw = c[3];
+	if (c[0] >= 101.0) {
+		int kk = (int)c[0] - 101;
+		double *xv = st->xcb + (size_t)kk * n;
+		old = xv[a];
+		if (sp->xckind[kk] == XC_TERT) for (b = 0; b < n; b++) if (st->Ab[a * n + b]) st->xct[(size_t)kk * n + b] += nw - old;
+		xv[a] = nw;
+		st->cpos++;
+		return;
+	}
+	q = ((int)c[0] % 10) - 1;
+	old = st->cv[q][a];
 	if (q == 4 && st->tnum) for (b = 0; b < n; b++) if (st->Ab[a * n + b]) st->tnum[b] += nw - old;
 	if (q == 4 && st->W[4] && nw != old) tert_attr(st, a, nw);
 	st->cv[q][a] = nw;
@@ -849,7 +885,23 @@ static void xadvance(const Spec *sp, State *st, nwint gs, double tcur) {
 	}
 }
 
-static int eff_ign(const Spec *sp, int e) { return e >= 100 ? sp->xt[e - 100].ign : (e < 20 ? sp->ign[e] : 0); }
+static void tertius_agg(const Spec *sp, const State *st, int code, const double *cvrow, double *x);
+static int eff_ign(const Spec *sp, int e) { return e >= 200 ? sp->xcign[e - 200] : (e >= 100 ? sp->xt[e - 100].ign : (e < 20 ? sp->ign[e] : 0)); }
+/* additional covariate effect k for the candidates j of the sender/pair row s (choice and rate: s = sender, choice only); rate: s is not used by the kinds alter and tertius */
+static void xc_vec(const Spec *sp, const State *st, int k, nwint s, double *x) {
+	nwint n = sp->n, j;
+	const double *v = st->xcb + (size_t)k * n;
+	switch (sp->xckind[k]) {
+	case XC_SAME: for (j = 0; j < n; j++) x[j] = (v[j] == v[s]); break;
+	case XC_DIFF: for (j = 0; j < n; j++) x[j] = fabs(v[j] - v[s]); break;
+	case XC_SIM: for (j = 0; j < n; j++) x[j] = -fabs(v[j] - v[s]); break;
+	case XC_ALTER: for (j = 0; j < n; j++) x[j] = v[j]; break;
+	case XC_TERT:
+		if (sp->xcagg[k] >= 3) tertius_agg(sp, st, sp->xcagg[k], v, x);
+		else for (j = 0; j < n; j++) x[j] = (st->inA[j] > 0.0) ? st->xct[(size_t)k * n + j] / st->inA[j] : 0.0;
+		break;
+	}
+}
 
 /* statistic of term t for the dyad (a,b) */
 static double xt_stat(const Spec *sp, const State *st, int t, nwint a, nwint b) {
@@ -879,7 +931,7 @@ static double xt_stat(const Spec *sp, const State *st, int t, nwint a, nwint b) 
    ------------------------------------------------------------------ */
 /* weighted effects with a transformation (goldfish transformFun): the weight flag is 1 = counts, 2 = sqrt of the count, 3 = log(1 + count), 4 = count^2, 5 = count^3 (protocol 7) */
 /* tertius with another aggregation (goldfish aggregateFun): act code 3 = sum, 4 = max, 5 = min of the attribute over the in-neighbours (0 for none) */
-static void tertius_agg(const Spec *sp, const State *st, int code, double *x) {
+static void tertius_agg(const Spec *sp, const State *st, int code, const double *cvrow, double *x) {
 	nwint n = sp->n, a, j;
 	for (j = 0; j < n; j++) {
 		double v = 0.0;
@@ -887,7 +939,7 @@ static void tertius_agg(const Spec *sp, const State *st, int code, double *x) {
 		for (a = 0; a < n; a++) {
 			double c;
 			if (!st->Ab[a * n + j]) continue;
-			c = st->cv[4][a];
+			c = cvrow[a];
 			if (!any) v = c;
 			else if (code == 3) v += c;
 			else if (code == 4) { if (c > v) v = c; }
@@ -953,7 +1005,7 @@ static void choice_stats(const Spec *sp, const State *st, nwint s, double *X, do
 		case 15: for (j = 0; j < n; j++) x[j] = st->cv[5][s] * st->cv[6][j]; break;
 		case 16:
 			if (st->W[4]) for (j = 0; j < n; j++) x[j] = isnan(st->tstat[j]) ? 0.0 : st->tstat[j];   /* goldfish turns a missing statistic into 0 */
-			else if (sp->act[sp->eff[q] - 1] >= 3.0) tertius_agg(sp, st, (int)sp->act[sp->eff[q] - 1], x);
+			else if (sp->act[sp->eff[q] - 1] >= 3.0) tertius_agg(sp, st, (int)sp->act[sp->eff[q] - 1], st->cv[4], x);
 			else for (j = 0; j < n; j++) x[j] = (st->inA[j] > 0.0) ? st->tnum[j] / st->inA[j] : 0.0;
 			break;
 		case 17: for (j = 0; j < n; j++) x[j] = sp->tie[s * n + j]; break;
@@ -963,7 +1015,8 @@ static void choice_stats(const Spec *sp, const State *st, nwint s, double *X, do
 		else if (sp->eff[q] == 2) wtransform(sp->wgt[1], x, n);
 		else if (sp->eff[q] == 3) wtransform(sp->wgt[2], x, n);
 		else if (sp->eff[q] == 8) wtransform(sp->wgt[3], x, n);
-		if (sp->eff[q] >= 100) { int t = sp->eff[q] - 100; for (j = 0; j < n; j++) x[j] = xt_stat(sp, st, t, s, j); }
+		if (sp->eff[q] >= 200) xc_vec(sp, st, sp->eff[q] - 200, s, x);
+		else if (sp->eff[q] >= 100) { int t = sp->eff[q] - 100; for (j = 0; j < n; j++) x[j] = xt_stat(sp, st, t, s, j); }
 		if (eff_ign(sp, sp->eff[q])) for (j = 0; j < n; j++) if (A[s * n + j]) x[j] = 0.0;
 	}
 }
@@ -988,7 +1041,7 @@ static void rate_stats(const Spec *sp, const State *st, double *X, int icpt) {
 		case 4: for (j = 0; j < n; j++) x[j] = st->nt[j]; break;
 		case 5:
 			if (st->W[4]) for (j = 0; j < n; j++) x[j] = isnan(st->tstat[j]) ? 0.0 : st->tstat[j];   /* goldfish turns a missing statistic into 0 */
-			else if (sp->act[sp->eff[q] - 1] >= 3.0) tertius_agg(sp, st, (int)sp->act[sp->eff[q] - 1], x);
+			else if (sp->act[sp->eff[q] - 1] >= 3.0) tertius_agg(sp, st, (int)sp->act[sp->eff[q] - 1], st->cv[4], x);
 			else for (j = 0; j < n; j++) x[j] = (st->inA[j] > 0.0) ? st->tnum[j] / st->inA[j] : 0.0;
 			break;
 		case 6:
@@ -1002,6 +1055,7 @@ static void rate_stats(const Spec *sp, const State *st, double *X, int icpt) {
 		case 7: for (j = 0; j < n; j++) x[j] = st->lastS[j] < -1e299 ? 0.0 : 1.0 / (st->tnow - st->lastS[j] + 1.0); break;
 		case 8: for (j = 0; j < n; j++) x[j] = st->lastR[j] < -1e299 ? 0.0 : 1.0 / (st->tnow - st->lastR[j] + 1.0); break;
 		}
+		if (sp->eff[q] >= 200) xc_vec(sp, st, sp->eff[q] - 200, 0, x);
 		if (sp->eff[q] == 1) wtransform(sp->wgt[2], x, n);
 		else if (sp->eff[q] == 2) wtransform(sp->wgt[3], x, n);
 	}
@@ -1174,8 +1228,8 @@ static int eval_rateint(const Spec *sp, const double *theta, int todo, double *l
 	{
 		/* (goldfish: the observation starts with the earliest change of any list, but the changes of a variable that only a windowed tertius uses, code 15, do not set its end) */
 		nwint ci;
-		for (ci = 0; ci < sp->C; ci++) if (sp->chg[4 * ci] < 16.0 && (sp->chg[4 * ci] < 10.0 || sp->chg[4 * ci] == 15.0)) { if (sp->chg[4 * ci + 2] < tprev) tprev = sp->chg[4 * ci + 2]; break; }
-		for (ci = sp->C - 1; ci >= 0; ci--) if (sp->chg[4 * ci] < 10.0) { tlastchg = sp->chg[4 * ci + 2]; break; }
+		for (ci = 0; ci < sp->C; ci++) if ((sp->chg[4 * ci] >= 101.0 || (sp->chg[4 * ci] < 16.0 && (sp->chg[4 * ci] < 10.0 || sp->chg[4 * ci] == 15.0)))) { if (sp->chg[4 * ci + 2] < tprev) tprev = sp->chg[4 * ci + 2]; break; }
+		for (ci = sp->C - 1; ci >= 0; ci--) if (sp->chg[4 * ci] < 10.0 || sp->chg[4 * ci] >= 101.0) { tlastchg = sp->chg[4 * ci + 2]; break; }
 	}
 	if ((rc = state_init(sp, &st)) != 0) { state_free(&st); return rc; }
 	X = (double *)malloc((size_t)Pt * (size_t)n * sizeof(double));
@@ -1288,7 +1342,18 @@ done:
 static double coord_S0(const Spec *sp, const State *st, int e, nwint a, nwint b, const int32_t *AAtA);
 static double coord_S(const Spec *sp, const State *st, int e, nwint a, nwint b, const int32_t *AAtA) {
 	double v;
-	if (e >= 100) v = xt_stat(sp, st, e - 100, a, b);
+	if (e >= 200) {
+		int k = e - 200;
+		const double *xv = st->xcb + (size_t)k * sp->n;
+		switch (sp->xckind[k]) {
+		case XC_SAME: v = (double)(xv[a] == xv[b]); break;
+		case XC_DIFF: v = fabs(xv[a] - xv[b]); break;
+		case XC_SIM: v = -fabs(xv[a] - xv[b]); break;
+		case XC_ALTER: v = xv[b]; break;
+		default: v = (st->inA[b] > 0.0) ? st->xct[(size_t)k * sp->n + b] / st->inA[b] : 0.0; break;
+		}
+	}
+	else if (e >= 100) v = xt_stat(sp, st, e - 100, a, b);
 	else v = coord_S0(sp, st, e, a, b, AAtA);
 	if (eff_ign(sp, e) && st->Ab[a * sp->n + b]) v = 0.0;
 	return v;
@@ -1445,7 +1510,7 @@ static int spec_read(Spec *sp, nwint L) {
 		SF_vdata(1, (ST_int)(g_voff + i + 1), &v);
 		sp->blob[i] = v;
 	}
-	if (L < HDR || ((int)sp->blob[0] != 5 && (int)sp->blob[0] != 6 && (int)sp->blob[0] != DYNAM_PROTOCOL)) return 198;
+	if (L < HDR || ((int)sp->blob[0] != 5 && (int)sp->blob[0] != 6 && (int)sp->blob[0] != 7 && (int)sp->blob[0] != DYNAM_PROTOCOL)) return 198;
 	sp->model = (int)sp->blob[1];
 	sp->n = (nwint)sp->blob[2];
 	sp->N = (nwint)sp->blob[3];
@@ -1506,11 +1571,27 @@ static int spec_read(Spec *sp, nwint L) {
 			pos += xlen;
 		}
 	}
+	/* protocol 8: block of additional covariate effects behind the rest: K, then (kind, aggregation, ignoreRep) per effect, then K rows of n values */
+	if (pos < L && (int)sp->blob[0] >= 8) {
+		nwint K = (nwint)sp->blob[pos], kk;
+		if (K < 1 || K > XMAXC || pos + 1 + 3 * K + K * sp->n != L || sp->P + K > 90) return 198;
+		for (kk = 0; kk < K; kk++) {
+			int kind = (int)sp->blob[pos + 1 + 3 * kk];
+			sp->xckind[kk] = kind; sp->xcagg[kk] = (int)sp->blob[pos + 2 + 3 * kk]; sp->xcign[kk] = (int)sp->blob[pos + 3 + 3 * kk];
+			if (kind < XC_SAME || kind > XC_TERT) return 198;
+			if ((sp->model == M_RATE || sp->model == M_RATEINT) && kind != XC_ALTER && kind != XC_TERT) return 198;
+			if (kind == XC_TERT && sp->win[4] < NOWIN) { SF_error("dynam_sim: several tertius variables cannot be combined with a tertius window\n"); return 198; }
+			sp->xcv[kk] = sp->blob + pos + 1 + 3 * K + kk * sp->n;
+			sp->eff[sp->P++] = 200 + (int)kk;
+		}
+		sp->nxc = (int)K;
+		pos = L;
+	}
 	if (pos != L) return 198;
 	if (sp->n < 2 || sp->N < 1) return 198;
 	for (i = 0; i < sp->C; i++) {
 		double r = sp->chg[4 * i], a = sp->chg[4 * i + 1];
-		if (!((r >= 1.0 && r <= 7.0) || r == 15.0) || !( a >= 1.0 && a <= (double)sp->n)) {
+		if (!((r >= 1.0 && r <= 7.0) || r == 15.0 || (r >= 101.0 && r <= 100.0 + (double)sp->nxc)) || !( a >= 1.0 && a <= (double)sp->n)) {
 			SF_error("dynam_sim: a change event has an actor or covariate outside the range\n");
 			return 198;
 		}

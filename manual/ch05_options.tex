@@ -34,6 +34,8 @@ estat ic | eventlik | eventprob | outliers | changepoints | choiceplot | rateplo
 
 Each sub-model has a fixed roster of effects. Giving \emph{no} effect option fits the default effects of the sub-model together: \opt{inertia}, \opt{recip} and \opt{indeg} for \texttt{choice}; \opt{indeg} and \opt{outdeg} for \texttt{rate}; \opt{inertia} and \opt{indeg} for \texttt{choice\_coordination}. For a two-mode network the defaults are \opt{inertia} and \opt{indeg} (choice) and \opt{outdeg} (rate). Giving one or more effect options restricts the fit to \emph{exactly} those. An effect option that does not apply to the chosen sub-model is rejected with an error message (return code 198) rather than silently ignored. The coefficients are in the fixed order of Table~\ref{tab:effects}, then the terms of \opt{netterms()}, and their names are the effect names (\texttt{inertia}, \texttt{same}, \texttt{tie\_hier}, \ldots); with \opt{intercept} the first coefficient is \texttt{Intercept}. \texttt{e(effects)} lists the effects actually fitted.
 
+\label{sec:multicov}\opt{same()}, \opt{diff()}, \opt{sim()}, \opt{alter()}, \opt{ego()} and \opt{tertius()} take a \emph{list} of numeric variables (\opt{same()} also string variables, Section~\ref{sec:defaults}); \opt{egoalterint()} stays at exactly two. Every variable is an effect of its own with its own coefficient, as when \goldfish{} repeats an effect with another variable (\texttt{alter(nodes\$gender) + alter(nodes\$status)}). The call \texttt{nwdynam mynet, inertia alter(gender status) same(country field)} fits \texttt{inertia}, \texttt{alter\_gender}, \texttt{alter\_status}, \texttt{same\_country} and \texttt{same\_field}. With one variable the coefficient keeps the plain name (\texttt{alter}) and the numbers are those of earlier versions. With more than one variable in an option the names are \emph{option}\texttt{\_}\emph{variable} (cut at 32 characters; two names that become equal stop the command with error 198); the first variable of a list stands where the option stands among the other effects, the further variables follow after all other effects in the order \opt{same()}, \opt{diff()}, \opt{sim()}, \opt{alter()}, \opt{ego()}, \opt{tertius()}. The order of the variables within a list changes only the order of the rows. A variable twice in one list is refused (error 198), a variable under two options is allowed. Every rule of the option holds for every variable: the sub-models in which the option exists, the two-mode rules, \opt{ignorerep(tertius)} and \opt{tertiusagg()} (for all \opt{tertius()} variables) and \opt{fix()} by the coefficient name. \opt{tertiuswindow()} needs a \opt{tertius()} with one variable. All variables of the lists together may have at most 24 variables beyond the first of each option. \opt{change()} accepts any variable of a list (Chapter~\ref{ch:special}); \opt{controls()}, \opt{opportunities()} with \opt{oppframe()}, \opt{present()}, \texttt{estat} and \texttt{nwdynamsim} work with the lists.
+
 Table~\ref{tab:effects} lists every effect option, the sub-models in which it is available (C choice, R rate, K choice\_coordination) and where it is defined. A window or weighted option selects its effect by itself: \opt{inertiawindow(\#)} alone fits \opt{inertia} with that window, \opt{weightedinertia} alone fits \opt{inertia} on the tie value (Sections~\ref{sec:windows} and~\ref{sec:weighted}).
 
 \begin{longtable}{@{}p{4.4cm}p{1.0cm}p{1.0cm}p{1.0cm}p{6.3cm}@{}}
@@ -55,13 +57,13 @@ Option & C & R & K & Effect (Chapter~\ref{ch:effects})\\
 \opt{four} & x & & x & three-paths sender $\to k\leftarrow l\to$ candidate\\
 \opt{nodetrans} & x & x & x & embeddedness of the candidate in transitive structures\\
 \addlinespace
-\multicolumn{5}{@{}l}{\emph{Covariate effects (a numeric variable of the dataset)}}\\
-\opt{same(var)} & x & & x & sender and candidate have the same value\\
-\opt{diff(var)} & x & & x & absolute difference of the values\\
-\opt{sim(var)} & x & & x & negative absolute difference\\
-\opt{ego(var)} & & x & & the value of the actor\\
-\opt{alter(var)} & x & & x & the value of the candidate\\
-\opt{tertius(var)} & x & x & x & mean value of the in-neighbours of the candidate\\
+\multicolumn{5}{@{}l}{\emph{Covariate effects (numeric variables of the dataset; a list gives one effect per variable)}}\\
+\opt{same(varlist)} & x & & x & sender and candidate have the same value\\
+\opt{diff(varlist)} & x & & x & absolute difference of the values\\
+\opt{sim(varlist)} & x & & x & negative absolute difference\\
+\opt{ego(varlist)} & & x & & the value of the actor\\
+\opt{alter(varlist)} & x & & x & the value of the candidate\\
+\opt{tertius(varlist)} & x & x & x & mean value of the in-neighbours of the candidate\\
 \opt{egoalterint(v1 v2)} & x & & x & value $v_1$ of the sender times value $v_2$ of the candidate\\
 \addlinespace
 \multicolumn{5}{@{}l}{\emph{Windows (self-activating)}}\\

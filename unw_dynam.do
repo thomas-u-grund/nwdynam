@@ -63,6 +63,7 @@ capture mata: mata drop dynam_xt_labels()
 capture mata: mata drop dynam_xlayer()
 capture mata: mata drop dynam_xblob()
 capture mata: mata drop dynam_nx()
+capture mata: mata drop dynam_nxc()
 capture mata: mata drop dynam_fit_meta()
 capture mata: mata drop dynam_post_run()
 capture mata: mata drop dynam_post_ic()
@@ -261,7 +262,7 @@ void dynam_check_presence(real matrix rows, real matrix events, string rowvector
 	if (rows(pin) > 0) pres[pin[., 2]] = pin[., 4]
 	p = 1
 	for (k = 1; k <= rows(chg); k++) {
-		if (chg[k, 1] > 7 & chg[k, 1] != 15) continue
+		if (chg[k, 1] > 7 & chg[k, 1] != 15 & chg[k, 1] < 101) continue
 		while (p <= rows(pc)) {
 			if (pc[p, 3] > chg[k, 3]) break
 			pres[pc[p, 2]] = pc[p, 4]
@@ -523,7 +524,7 @@ class DynamNat {
 	void setup()
 }
 
-real scalar DYNAM_PROTOCOL_NEEDED() return(5)   // the oldest plugin protocol that runs a fit; fits that use totaldeg or the decay and recency terms need 6, those with the transformations square or cube 7
+real scalar DYNAM_PROTOCOL_NEEDED() return(5)   // the oldest plugin protocol that runs a fit; fits that use totaldeg or the decay and recency terms need 6, those with the transformations square or cube 7, those with several variables in a covariate option 8
 
 /* The system's message when the plugin file cannot be loaded (Stata prints it, e.g. "libc.so.6: version `GLIBC_2.38' not found"):
    the load is repeated with output into a scratch log. Returns "" when nothing could be read. */
@@ -589,7 +590,7 @@ void DynamNat::open() {
 	if (rc == 0) ver = st_data(1, 2)
 	if (rc != 0) ver = .
 	pluginver = ver
-	if (rc != 0 | !(ver == 5 | ver == 6 | ver == 7)) {
+	if (rc != 0 | !(ver == 5 | ver == 6 | ver == 7 | ver == 8)) {
 		close()
 		errprintf("{p 0 0 2}nwdynam: the installed plugin {bf:%s} is too old for this version of nwdynam. Update it with {bf:net install nwdynam, replace}, or compile the plugin on this computer with {bf:nwinstall, buildplugin(nwdynam)} (needs a C compiler: gcc and make on Linux; see https://nwcommands.org/nwdynam/install/).{p_end}\n", fname)
 		exit(3495)
@@ -642,7 +643,8 @@ void DynamNat::setup(real scalar model, pointer(class DynamState scalar) scalar 
 	real rowvector hdr
 	real scalar tstart0
 	real matrix cvc, pc, pin
-	real scalar nx, need
+	real scalar nx, need, nxc
+	real colvector xcb
 	pointer scalar px
 
 	if (cols(win5) == 4) win5 = (win5, 1e300)   // the window of tertius is optional
@@ -655,7 +657,7 @@ void DynamNat::setup(real scalar model, pointer(class DynamState scalar) scalar 
 	if (nev > 1) gend[1::(nev-1)] = ((*pS).gfirst[2::nev] :== (2::nev))
 	cvc = J(0, 4, 0); pc = J(0, 3, 0); pin = J(0, 2, 0)
 	if (cols(chg) == 4 & rows(chg) > 0) {
-		cvc = select(chg, (chg[., 1] :<= 7) :| (chg[., 1] :== 15))
+		cvc = select(chg, (chg[., 1] :<= 7) :| (chg[., 1] :== 15) :| (chg[., 1] :>= 101))
 		pc = select(chg, chg[., 1] :== 8)[., (2, 3, 4)]
 		pin = select(chg, chg[., 1] :== 9)[., (2, 4)]
 	}
@@ -669,14 +671,24 @@ void DynamNat::setup(real scalar model, pointer(class DynamState scalar) scalar 
 		xb = (*px)
 		nx = xb[2]
 	}
+	// additional covariate effects (several variables in one covariate option): kinds, values; written behind the rest of the blob, protocol 8
+	px = findexternal("__nwdynam_covxblob")
+	xcb = J(0, 1, .)
+	nxc = 0
+	if (px != NULL) {
+		xcb = (*px)
+		nxc = xcb[1]
+		if (nxc < 1) nxc = 0
+	}
 	// protocol 6 only when a fit uses what plugins of protocol 5 cannot do (totaldeg, decay and recency terms), protocol 7 for the transformations square and cube; every other fit
 	// keeps writing protocol 5, so an older plugin still runs it
 	need = 5
 	if ((model == 1 & M > 17) | ((model == 2 | model == 3) & M > 5) | st_numscalar("__nwdynam_xnew") == 1) need = 6
 	if (max(wgt4) >= 4) need = 7
+	if (nxc > 0) need = 8
 	if (need > pluginver) {
 		close()
-		errprintf("{p 0 0 2}nwdynam: totaldeg, the decay and recency terms and the transformations square and cube need the newer compiled plugin of this version of nwdynam; the plugin installed for your platform is older. Reinstall the package with {bf:net install nwdynam, replace}.{p_end}\n")
+		errprintf("{p 0 0 2}nwdynam: totaldeg, the decay and recency terms, the transformations square and cube and several variables in one covariate option need the newer compiled plugin of this version of nwdynam; the plugin installed for your platform is older. Reinstall the package with {bf:net install nwdynam, replace}.{p_end}\n")
 		exit(3495)
 	}
 	tstart0 = st_numscalar("__nwdynam_tstart")
@@ -696,8 +708,9 @@ void DynamNat::setup(real scalar model, pointer(class DynamState scalar) scalar 
 	if (hasopp) blob = blob \ vec(oppmat')
 	if (hastie) blob = blob \ vec(tiemat')
 	if (rows(xb) > 0) blob = blob \ xb
+	if (nxc > 0) blob = blob \ xcb
 	L = rows(blob)
-	Pt = sum(active :!= 0) + nx + (model == 3)
+	Pt = sum(active :!= 0) + nx + nxc + (model == 3)
 	nres = 1 + Pt + Pt * Pt
 	if (max((L, nres)) > st_nobs()) st_addobs(max((L, nres)) - st_nobs())
 	st_store((1::L), 1, blob)
@@ -975,7 +988,7 @@ void DynamChoiceFitMulti(real matrix eventmat, real scalar n, real rowvector act
 
 	S = DynamState()
 	S.init(eventmat, n)
-	if (sum(activevec) == 0 & dynam_nx() == 0) _error("nwdynam: at least one effect must be selected.")
+	if (sum(activevec) == 0 & dynam_nx() == 0 & dynam_nxc() == 0) _error("nwdynam: at least one effect must be selected.")
 	covmat = (samevec \ diffvec \ simvec \ altervec \ tertiusvec \ egoalterint1vec \ egoalterint2vec)
 	NT = DynamNat()
 	NT.chg = chgmat
@@ -1001,7 +1014,7 @@ void DynamRateFitMulti(real matrix eventmat, real scalar n, real rowvector activ
 
 	S = DynamState()
 	S.init(eventmat, n)
-	if (sum(activevec) == 0 & dynam_nx() == 0) _error("nwdynam: at least one effect must be selected.")
+	if (sum(activevec) == 0 & dynam_nx() == 0 & dynam_nxc() == 0) _error("nwdynam: at least one effect must be selected.")
 	covmat = (J(3, n, 0) \ egovec \ tertiusvec \ J(2, n, 0))
 	NT = DynamNat()
 	NT.chg = chgmat
@@ -1033,7 +1046,7 @@ void DynamRateInterceptFitMulti(real matrix eventmat, real scalar n, real rowvec
 	ttot = S.events[nev, 3] - S.events[1, 3]
 	nrisk = (n1 > 0 ? n1 : n)
 	// start: the intercept of the model without effects (events per actor and time unit), all effects 0
-	theta0 = J(1, 1 + sum(activevec), 0)
+	theta0 = J(1, 1 + sum(activevec) + dynam_nxc(), 0)
 	if (ttot > 0 & nev > 1) theta0[1] = ln((nev - 1) / (nrisk * ttot))
 	NT = DynamNat()
 	NT.chg = chgmat
@@ -1071,7 +1084,7 @@ void DynamCoordFitMulti(real matrix eventmat, real scalar n, real rowvector acti
 
 	S = DynamState()
 	S.init(eventmat, n)
-	if (sum(activevec) == 0 & dynam_nx() == 0) _error("nwdynam: at least one effect must be selected.")
+	if (sum(activevec) == 0 & dynam_nx() == 0 & dynam_nxc() == 0) _error("nwdynam: at least one effect must be selected.")
 	covmat = (samevec \ diffvec \ simvec \ altervec \ tertiusvec \ egoalterint1vec \ egoalterint2vec)
 	NT = DynamNat()
 	NT.chg = chgmat
@@ -1520,6 +1533,14 @@ real matrix dynam_sim_proc(real scalar nsim, real scalar seed, real rowvector th
 	st_framecurrent(orig)
 	stata("capture frame drop __nwdynam_simproc")
 	return(rowshape(res, nsim))
+}
+
+// number of additional covariate effects (0 when no block is set)
+real scalar dynam_nxc() {
+	pointer scalar px
+	px = findexternal("__nwdynam_covxblob")
+	if (px == NULL) return(0)
+	return(max(((*px)[1], 0)))
 }
 
 // number of extra terms (0 when no block is set)

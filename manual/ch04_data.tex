@@ -27,7 +27,7 @@ The actors of the network are the actors of the event list, together with those 
 
 \section{Actor attributes}\label{sec:attributes}
 
-The covariate options (\opt{same()}, \opt{diff()}, \opt{sim()}, \opt{ego()}, \opt{alter()}, \opt{tertius()}, \opt{egoalterint()}, \opt{present()}) read numeric variables of the \emph{dataset in memory} at the moment \texttt{nwdynam} is called, not the event dataset from which the network was declared. Put the actors into the data with \texttt{nwload}, which makes a dataset with one row per actor:
+The covariate options (\opt{same()}, \opt{diff()}, \opt{sim()}, \opt{ego()}, \opt{alter()}, \opt{tertius()} - each with one variable or a list of variables -, \opt{egoalterint()}, \opt{present()}) read numeric variables of the \emph{dataset in memory} at the moment \texttt{nwdynam} is called, not the event dataset from which the network was declared. Put the actors into the data with \texttt{nwload}, which makes a dataset with one row per actor:
 \begin{lstlisting}
 . nwload mail, xvars
 \end{lstlisting}

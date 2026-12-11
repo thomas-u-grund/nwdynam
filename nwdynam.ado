@@ -25,25 +25,60 @@ program nwdynam, eclass
 	// a string variable in same(): only whether two actors share a value matters, so the command runs with the
 	// variable encoded (levels in alphabetical order, an empty string is a missing value) and the string is put back
 	// afterwards (_nwstrcat of nwcommands). The other covariate options use the values as numbers and keep refusing strings.
-	if ustrregexm(`"`0'"', "(?i)(?<![A-Za-z0-9_])same\(\s*([A-Za-z0-9_]+)\s*\)") {
-		local __dy_v = ustrregexs(1)
-		capture confirm string variable `__dy_v', exact
-		if !_rc {
-			local __dy_rest = ustrregexrf(`"`0'"', "(?i)(?<![A-Za-z0-9_])same\(\s*[A-Za-z0-9_]+\s*\)", " ")
-			if ustrregexm(`"`__dy_rest'"', "(?<![A-Za-z0-9_])`__dy_v'(?![A-Za-z0-9_])") {
-				di as err "{p 0 0 2}{bf:`__dy_v'} is a string variable: {opt same()} takes it, but the other covariate options use the values as numbers. Use a numeric variable there.{p_end}"
-				exit 109
+	// same() takes a list of variables: every string variable of the list is handled this way.
+	if ustrregexm(`"`0'"', "(?i)(?<![A-Za-z0-9_])same\(([^)]*)\)") {
+		local __dy_list = ustrregexs(1)
+		local __dy_strs ""
+		foreach __dy_v of local __dy_list {
+			capture confirm string variable `__dy_v', exact
+			if !_rc local __dy_strs `__dy_strs' `__dy_v'
+		}
+		if "`__dy_strs'" != "" {
+			local __dy_rest = ustrregexrf(`"`0'"', "(?i)(?<![A-Za-z0-9_])same\([^)]*\)", " ")
+			foreach __dy_v of local __dy_strs {
+				if ustrregexm(`"`__dy_rest'"', "(?<![A-Za-z0-9_])`__dy_v'(?![A-Za-z0-9_])") {
+					di as err "{p 0 0 2}{bf:`__dy_v'} is a string variable: {opt same()} takes it, but the other covariate options use the values as numbers. Use a numeric variable there.{p_end}"
+					exit 109
+				}
 			}
 			capture findfile _nwstrcat.ado
 			if _rc {
-				di as err "{p 0 0 2}{bf:`__dy_v'} is a string variable: {opt same()} with a string variable needs a current nwcommands. Update nwcommands, or {bf:encode} the variable first.{p_end}"
+				di as err "{p 0 0 2}{bf:`__dy_strs'} is a string variable: {opt same()} with a string variable needs a current nwcommands. Update nwcommands, or {bf:encode} the variable first.{p_end}"
 				exit 109
 			}
-			_nwstrcat `__dy_v' : nwdynam `0'
+			_nwstrcat `__dy_strs' : nwdynam `0'
 			exit
 		}
 	}
-	syntax [anything(name=netname)] [, SUBMODEL(string) INERTIA RECIP INDEG OUTDEG TRANS CYCLE COMMONSENDER COMMONRECEIVER FOUR NODETRANS SAME(varname numeric) DIFF(varname numeric) SIM(varname numeric) EGO(varname numeric) ALTER(varname numeric) TERTIUS(varname numeric) EGOALTERINT(varlist min=2 max=2) INERTIAWINDOW(string) RECIPWINDOW(string) INDEGWINDOW(string) OUTDEGWINDOW(string) TERTIUSWINDOW(string) WEIGHTEDINERTIA WEIGHTEDRECIP WEIGHTEDINDEG WEIGHTEDOUTDEG OPPORTUNITIES(string) TIE(string) CHange(string) INCREMENT PResent(varname numeric) COMPchange(string) OPPFRAME(string) NETTERMS(string asis) CONTROLS(string) TOTALDEG INERTIADECAY(string) RECIPDECAY(string) INDEGDECAY(string) OUTDEGDECAY(string) RECENCY(string) IGNOREREP(string) INTERCEPT TRANSFORM(string) TERTIUSAGG(string) FIX(string) SCOREFROM(string) SCORETO(string) SEED(string) SEQUENTIAL REPLACENETS(string) *]
+	syntax [anything(name=netname)] [, SUBMODEL(string) INERTIA RECIP INDEG OUTDEG TRANS CYCLE COMMONSENDER COMMONRECEIVER FOUR NODETRANS SAME(varlist numeric) DIFF(varlist numeric) SIM(varlist numeric) EGO(varlist numeric) ALTER(varlist numeric) TERTIUS(varlist numeric) EGOALTERINT(varlist min=2 max=2) INERTIAWINDOW(string) RECIPWINDOW(string) INDEGWINDOW(string) OUTDEGWINDOW(string) TERTIUSWINDOW(string) WEIGHTEDINERTIA WEIGHTEDRECIP WEIGHTEDINDEG WEIGHTEDOUTDEG OPPORTUNITIES(string) TIE(string) CHange(string) INCREMENT PResent(varname numeric) COMPchange(string) OPPFRAME(string) NETTERMS(string asis) CONTROLS(string) TOTALDEG INERTIADECAY(string) RECIPDECAY(string) INDEGDECAY(string) OUTDEGDECAY(string) RECENCY(string) IGNOREREP(string) INTERCEPT TRANSFORM(string) TERTIUSAGG(string) FIX(string) SCOREFROM(string) SCORETO(string) SEED(string) SEQUENTIAL REPLACENETS(string) *]
+	// same(), diff(), sim(), alter(), ego() and tertius() take a list of variables, one effect per variable. The first variable
+	// of a list stays in the effect slot of the option (so a call with one variable runs exactly as before), the others are
+	// additional covariate effects (__nwdynam_xc*), each with its own coefficient, appended behind the other effects.
+	foreach __nwdynam_o in same diff sim alter ego tertius {
+		local `__nwdynam_o' : list retokenize `__nwdynam_o'
+		local __nwdynam_d : list dups `__nwdynam_o'
+		if "`__nwdynam_d'" != "" {
+			di as error "{p 0 0 2}`__nwdynam_o'(): variable {bf:`: word 1 of `__nwdynam_d''} is given twice; give every variable of the list once (each gets its own coefficient).{p_end}"
+			error 198
+		}
+		local __nwdynam_all_`__nwdynam_o' "``__nwdynam_o''"
+		local __nwdynam_first : word 1 of ``__nwdynam_o''
+		local __nwdynam_more_`__nwdynam_o' : list `__nwdynam_o' - __nwdynam_first
+		local `__nwdynam_o' "`__nwdynam_first'"
+	}
+	local __nwdynam_xcN = 0
+	local __nwdynam_xcvars ""
+	foreach __nwdynam_o in same diff sim alter ego tertius {
+		foreach __nwdynam_v of local __nwdynam_more_`__nwdynam_o' {
+			local ++__nwdynam_xcN
+			local __nwdynam_xcopt_`__nwdynam_xcN' "`__nwdynam_o'"
+			local __nwdynam_xcvar_`__nwdynam_xcN' "`__nwdynam_v'"
+		}
+	}
+	if `__nwdynam_xcN' > 24 {
+		di as error "{p 0 0 2}the covariate options together take at most 24 additional variables (every variable behind the first of an option).{p_end}"
+		error 198
+	}
 	// display options of the coefficient table (ci, level(), noci, nopvalues, cformat(), ...); any other option is
 	// refused here with Stata's usual message
 	if `"`replacenets'"' != "" & `"`netterms'"' == "" {
@@ -146,7 +181,7 @@ program nwdynam, eclass
 			error 198
 		}
 		local __nwdynam_nchgpairs = `__nwdynam_nw' / 2
-		local __nwdynam_cvused "`same' `diff' `sim' `ego' `alter' `tertius' `egoalterint'"
+		local __nwdynam_cvused "`__nwdynam_all_same' `__nwdynam_all_diff' `__nwdynam_all_sim' `__nwdynam_all_ego' `__nwdynam_all_alter' `__nwdynam_all_tertius' `egoalterint'"
 		forvalues __nwdynam_i = 1/`__nwdynam_nchgpairs' {
 			local __nwdynam_cvar : word `=2 * `__nwdynam_i' - 1' of `change'
 			local __nwdynam_cnet : word `=2 * `__nwdynam_i'' of `change'
@@ -505,6 +540,7 @@ program nwdynam, eclass
 	tempname __nwdynam_xt __nwdynam_XL __nwdynam_XA
 	local __nwdynam_nxt = 0
 	capture mata: mata drop __nwdynam_xblob
+	capture mata: mata drop __nwdynam_covxblob
 	if `"`tie'"' != "" & "`submodel'" != "rate" & "`is2mode'" != "true" {
 		_nwsyntax `tie', other(__nwdynam_tienet_) max(1)
 		if "`__nwdynam_tienet_istemporal'" == "true" {
@@ -647,6 +683,10 @@ program nwdynam, eclass
 		}
 		if `tertiuswindow' <= 0 {
 			di as error "{p 0 0 2}tertiuswindow() must be a positive number (in the same time units as the network's own eventtime()).{p_end}"
+			error 198
+		}
+		if `: word count `__nwdynam_all_tertius'' > 1 {
+			di as error "{p 0 0 2}tertiuswindow() is available for a tertius() with one variable; with several variables in tertius() leave the window out, or fit them in separate models.{p_end}"
 			error 198
 		}
 		local __nwdynam_windowtertius = `tertiuswindow'
@@ -871,7 +911,8 @@ program nwdynam, eclass
 	// whatever the sort order; otherwise the data must have one row per actor, in actor order. Missing values are
 	// refused.
 	tempname __nwdynam_same __nwdynam_diff __nwdynam_sim __nwdynam_ego __nwdynam_alter __nwdynam_tertius __nwdynam_rows
-	tempname __nwdynam_egoalterint1 __nwdynam_egoalterint2
+	tempname __nwdynam_egoalterint1 __nwdynam_egoalterint2 __nwdynam_xcm
+	mata: `__nwdynam_xcm' = J(0, `nodes', 0)
 	tempname __nwdynam_pinit
 	local __nwdynam_xvars ""
 	if `__nwdynam_nxt' > 0 mata: st_local("__nwdynam_xvars", invtokens(dynam_xt_vars(`__nwdynam_xt')))
@@ -920,7 +961,8 @@ program nwdynam, eclass
 			mata: `__nwdynam_`__nwdynam_cv'' = st_data(`__nwdynam_rows', "`__nwdynam_var'")'
 			mata: st_local("__nwdynam_nmiss", strofreal(missing(`__nwdynam_`__nwdynam_cv'')))
 			if `__nwdynam_nmiss' > 0 {
-				capture mata: mata drop `__nwdynam_rows' `__nwdynam_same' `__nwdynam_diff' `__nwdynam_sim' `__nwdynam_ego' `__nwdynam_alter' `__nwdynam_tertius' `__nwdynam_egoalterint1' `__nwdynam_egoalterint2'
+				capture mata: mata drop `__nwdynam_rows' `__nwdynam_same' `__nwdynam_diff' `__nwdynam_sim' `__nwdynam_ego' `__nwdynam_alter' `__nwdynam_tertius' `__nwdynam_egoalterint1' `__nwdynam_egoalterint2' `__nwdynam_xcm'
+				capture mata: mata drop `__nwdynam_xcm'
 				di as error "{p 0 0 2}covariate `__nwdynam_var': `__nwdynam_nmiss' actor(s) of `netname' have a missing value; the covariate must be defined for every actor.{p_end}"
 				error 416
 			}
@@ -929,12 +971,23 @@ program nwdynam, eclass
 			mata: `__nwdynam_`__nwdynam_cv'' = J(1, `nodes', 0)
 		}
 	}
+	forvalues __nwdynam_i = 1/`__nwdynam_xcN' {
+		local __nwdynam_var "`__nwdynam_xcvar_`__nwdynam_i''"
+		mata: `__nwdynam_xcm' = `__nwdynam_xcm' \ st_data(`__nwdynam_rows', "`__nwdynam_var'")'
+		mata: st_local("__nwdynam_nmiss", strofreal(missing(`__nwdynam_xcm'[`__nwdynam_i', .])))
+		if `__nwdynam_nmiss' > 0 {
+			capture mata: mata drop `__nwdynam_rows' `__nwdynam_same' `__nwdynam_diff' `__nwdynam_sim' `__nwdynam_ego' `__nwdynam_alter' `__nwdynam_tertius' `__nwdynam_egoalterint1' `__nwdynam_egoalterint2' `__nwdynam_xcm'
+			capture mata: mata drop `__nwdynam_xcm'
+			di as error "{p 0 0 2}covariate `__nwdynam_var': `__nwdynam_nmiss' actor(s) of `netname' have a missing value; the covariate must be defined for every actor.{p_end}"
+			error 416
+		}
+	}
 	if "`present'" != "" {
 		mata: `__nwdynam_pinit' = st_data(`__nwdynam_rows', "`present'")'
 		mata: st_local("__nwdynam_nmiss", strofreal(missing(`__nwdynam_pinit')))
 		mata: st_local("__nwdynam_nbad", strofreal(sum((`__nwdynam_pinit' :!= 0) :& (`__nwdynam_pinit' :!= 1))))
 		if `__nwdynam_nmiss' > 0 | `__nwdynam_nbad' > 0 {
-			capture mata: mata drop `__nwdynam_rows' `__nwdynam_pinit' `__nwdynam_same' `__nwdynam_diff' `__nwdynam_sim' `__nwdynam_ego' `__nwdynam_alter' `__nwdynam_tertius' `__nwdynam_egoalterint1' `__nwdynam_egoalterint2'
+			capture mata: mata drop `__nwdynam_rows' `__nwdynam_pinit' `__nwdynam_same' `__nwdynam_diff' `__nwdynam_sim' `__nwdynam_ego' `__nwdynam_alter' `__nwdynam_tertius' `__nwdynam_egoalterint1' `__nwdynam_egoalterint2' `__nwdynam_xcm'
 			di as error "{p 0 0 2}present(): variable `present' must be 1 (present at the start) or 0 (absent at the start) for every actor of `netname', with no missing values.{p_end}"
 			error 198
 		}
@@ -965,7 +1018,7 @@ program nwdynam, eclass
 		local __nwdynam_cnet : word `__nwdynam_i' of `__nwdynam_cnets'
 		_nwsyntax `__nwdynam_cnet', other(__nwdynam_chgnet_) max(1)
 		if "`__nwdynam_chgnet_istemporal'" != "true" | "`__nwdynam_chgnet_temporaltype'" != "event" {
-			capture mata: mata drop `__nwdynam_chg' `__nwdynam_same' `__nwdynam_diff' `__nwdynam_sim' `__nwdynam_ego' `__nwdynam_alter' `__nwdynam_tertius' `__nwdynam_egoalterint1' `__nwdynam_egoalterint2'
+			capture mata: mata drop `__nwdynam_chg' `__nwdynam_same' `__nwdynam_diff' `__nwdynam_sim' `__nwdynam_ego' `__nwdynam_alter' `__nwdynam_tertius' `__nwdynam_egoalterint1' `__nwdynam_egoalterint2' `__nwdynam_xcm'
 			di as error "{p 0 0 2}change(): `__nwdynam_cnet' is not an event network; declare the changes with {bf:nwset id id value, eventtime(time) selfloop name(`__nwdynam_cnet')}.{p_end}"
 			error 198
 		}
@@ -978,9 +1031,16 @@ program nwdynam, eclass
 		if "`tertius'" == "`__nwdynam_cvar'" local __nwdynam_slots "`__nwdynam_slots' 5"
 		if "`__nwdynam_ea1'" == "`__nwdynam_cvar'" local __nwdynam_slots "`__nwdynam_slots' 6"
 		if "`__nwdynam_ea2'" == "`__nwdynam_cvar'" local __nwdynam_slots "`__nwdynam_slots' 7"
+		// the additional covariate effects (variables behind the first of an option) use the rows 101, 102, ...
+		forvalues __nwdynam_j = 1/`__nwdynam_xcN' {
+			if "`__nwdynam_xcvar_`__nwdynam_j''" == "`__nwdynam_cvar'" local __nwdynam_slots "`__nwdynam_slots' `=100 + `__nwdynam_j''"
+		}
 		local __nwdynam_firstslot : word 1 of `__nwdynam_slots'
 		local __nwdynam_initvec : word `__nwdynam_firstslot' of same diff sim cov4 tertius egoalterint1 egoalterint2
-		if `__nwdynam_firstslot' == 4 {
+		if `__nwdynam_firstslot' > 100 {
+			mata: __nwdynam_iv = `__nwdynam_xcm'[`=`__nwdynam_firstslot' - 100', .]
+		}
+		else if `__nwdynam_firstslot' == 4 {
 			if "`ego'" != "" mata: __nwdynam_iv = `__nwdynam_ego'
 			else mata: __nwdynam_iv = `__nwdynam_alter'
 		}
@@ -992,7 +1052,7 @@ program nwdynam, eclass
 		local __nwdynam_crc = _rc
 		capture mata: mata drop __nwdynam_iv __nwdynam_cr
 		if `__nwdynam_crc' {
-			capture mata: mata drop `__nwdynam_chg' `__nwdynam_same' `__nwdynam_diff' `__nwdynam_sim' `__nwdynam_ego' `__nwdynam_alter' `__nwdynam_tertius' `__nwdynam_egoalterint1' `__nwdynam_egoalterint2'
+			capture mata: mata drop `__nwdynam_chg' `__nwdynam_same' `__nwdynam_diff' `__nwdynam_sim' `__nwdynam_ego' `__nwdynam_alter' `__nwdynam_tertius' `__nwdynam_egoalterint1' `__nwdynam_egoalterint2' `__nwdynam_xcm'
 			exit `__nwdynam_crc'
 		}
 	}
@@ -1006,13 +1066,13 @@ program nwdynam, eclass
 	mata: `__nwdynam_comprows' = J(0, 4, 0)
 	if `"`compchange'"' != "" {
 		if `: word count `compchange'' != 1 {
-			capture mata: mata drop `__nwdynam_comprows' `__nwdynam_pinit' `__nwdynam_chg' `__nwdynam_same' `__nwdynam_diff' `__nwdynam_sim' `__nwdynam_ego' `__nwdynam_alter' `__nwdynam_tertius' `__nwdynam_egoalterint1' `__nwdynam_egoalterint2'
+			capture mata: mata drop `__nwdynam_comprows' `__nwdynam_pinit' `__nwdynam_chg' `__nwdynam_same' `__nwdynam_diff' `__nwdynam_sim' `__nwdynam_ego' `__nwdynam_alter' `__nwdynam_tertius' `__nwdynam_egoalterint1' `__nwdynam_egoalterint2' `__nwdynam_xcm'
 			di as error "{p 0 0 2}compchange() takes the name of one event network with the joins (value 1) and leaves (value 0).{p_end}"
 			error 198
 		}
 		_nwsyntax `compchange', other(__nwdynam_compnet_) max(1)
 		if "`__nwdynam_compnet_istemporal'" != "true" | "`__nwdynam_compnet_temporaltype'" != "event" {
-			capture mata: mata drop `__nwdynam_comprows' `__nwdynam_pinit' `__nwdynam_chg' `__nwdynam_same' `__nwdynam_diff' `__nwdynam_sim' `__nwdynam_ego' `__nwdynam_alter' `__nwdynam_tertius' `__nwdynam_egoalterint1' `__nwdynam_egoalterint2'
+			capture mata: mata drop `__nwdynam_comprows' `__nwdynam_pinit' `__nwdynam_chg' `__nwdynam_same' `__nwdynam_diff' `__nwdynam_sim' `__nwdynam_ego' `__nwdynam_alter' `__nwdynam_tertius' `__nwdynam_egoalterint1' `__nwdynam_egoalterint2' `__nwdynam_xcm'
 			di as error "{p 0 0 2}compchange(): `compchange' is not an event network; declare the joins and leaves with {bf:nwset id id value, eventtime(time) selfloop name(`compchange')}.{p_end}"
 			error 198
 		}
@@ -1025,7 +1085,7 @@ program nwdynam, eclass
 	local __nwdynam_crc = _rc
 	capture mata: mata drop __nwdynam_cr `__nwdynam_pinit'
 	if `__nwdynam_crc' {
-		capture mata: mata drop `__nwdynam_comprows' `__nwdynam_chg' `__nwdynam_same' `__nwdynam_diff' `__nwdynam_sim' `__nwdynam_ego' `__nwdynam_alter' `__nwdynam_tertius' `__nwdynam_egoalterint1' `__nwdynam_egoalterint2'
+		capture mata: mata drop `__nwdynam_comprows' `__nwdynam_chg' `__nwdynam_same' `__nwdynam_diff' `__nwdynam_sim' `__nwdynam_ego' `__nwdynam_alter' `__nwdynam_tertius' `__nwdynam_egoalterint1' `__nwdynam_egoalterint2' `__nwdynam_xcm'
 		exit `__nwdynam_crc'
 	}
 	mata: st_local("__nwdynam_ncomp", strofreal(sum(`__nwdynam_comprows'[., 1] :== 8)))
@@ -1062,6 +1122,49 @@ program nwdynam, eclass
 	}
 	capture mata: mata drop `__nwdynam_xt' `__nwdynam_XL' `__nwdynam_XA'
 
+	// several variables in a covariate option: the effect slot of the option gets the name effect_variable, and every other
+	// variable of the list its own coefficient effect_variable, behind the other effects (a single variable keeps the plain name)
+	local __nwdynam_xck ""
+	local __nwdynam_xca ""
+	local __nwdynam_xci ""
+	if `__nwdynam_xcN' > 0 {
+		local __nwdynam_newlabs ""
+		foreach __nwdynam_l of local __nwdynam_collabs {
+			if inlist("`__nwdynam_l'", "same", "diff", "sim", "alter", "ego", "tertius") {
+				if "`__nwdynam_more_`__nwdynam_l''" != "" {
+					local __nwdynam_f1 : word 1 of `__nwdynam_all_`__nwdynam_l''
+					local __nwdynam_l = substr("`__nwdynam_l'_`__nwdynam_f1'", 1, 32)
+				}
+			}
+			local __nwdynam_newlabs "`__nwdynam_newlabs' `__nwdynam_l'"
+		}
+		local __nwdynam_collabs "`__nwdynam_newlabs'"
+		forvalues __nwdynam_j = 1/`__nwdynam_xcN' {
+			local __nwdynam_o "`__nwdynam_xcopt_`__nwdynam_j''"
+			local __nwdynam_collabs "`__nwdynam_collabs' `=substr("`__nwdynam_o'_`__nwdynam_xcvar_`__nwdynam_j''", 1, 32)'"
+			local __nwdynam_kc = cond("`__nwdynam_o'" == "same", 1, cond("`__nwdynam_o'" == "diff", 2, cond("`__nwdynam_o'" == "sim", 3, cond("`__nwdynam_o'" == "tertius", 5, 4))))
+			local __nwdynam_ac = 0
+			local __nwdynam_ic = 0
+			if "`__nwdynam_o'" == "tertius" {
+				if "`tertiusagg'" == "sum" local __nwdynam_ac = 3
+				else if "`tertiusagg'" == "max" local __nwdynam_ac = 4
+				else if "`tertiusagg'" == "min" local __nwdynam_ac = 5
+				if `: list posof "tertius" in ignorerep' > 0 local __nwdynam_ic = 1
+			}
+			local __nwdynam_sc ""
+			if `__nwdynam_j' > 1 local __nwdynam_sc ","
+			local __nwdynam_xck "`__nwdynam_xck'`__nwdynam_sc'`__nwdynam_kc'"
+			local __nwdynam_xca "`__nwdynam_xca'`__nwdynam_sc'`__nwdynam_ac'"
+			local __nwdynam_xci "`__nwdynam_xci'`__nwdynam_sc'`__nwdynam_ic'"
+		}
+		local __nwdynam_dupl : list dups __nwdynam_collabs
+		if "`__nwdynam_dupl'" != "" {
+			di as error "{p 0 0 2}the coefficient name {bf:`: word 1 of `__nwdynam_dupl''} occurs twice: two variables of the covariate options have names that are equal in their first characters; rename one of them.{p_end}"
+			capture mata: mata drop `__nwdynam_xcm'
+			error 198
+		}
+	}
+
 	tempname __nwdynam_events
 	mata: `__nwdynam_events' = *(`netobj'->get_eventlist())
 	if "`scoreto'" != "" mata: `__nwdynam_events' = `__nwdynam_events'[selectindex(`__nwdynam_events'[., 3] :<= `scoreto'), .]
@@ -1080,7 +1183,7 @@ program nwdynam, eclass
 	mata: st_local("__nwdynam_badt", strofreal(missing(`__nwdynam_events'[., 3])))
 	mata: st_local("__nwdynam_badv", strofreal(cols(`__nwdynam_events') >= 4 ? missing(`__nwdynam_events'[., cols(`__nwdynam_events') >= 4 ? 4 : 3]) : 0))
 	if `__nwdynam_bad0' > 0 | `__nwdynam_badt' > 0 | `__nwdynam_badv' > 0 {
-		_nwdynam_dropmata `__nwdynam_events' `__nwdynam_same' `__nwdynam_diff' `__nwdynam_sim' `__nwdynam_ego' `__nwdynam_alter' `__nwdynam_tertius' `__nwdynam_egoalterint1' `__nwdynam_egoalterint2' `__nwdynam_chg' `__nwdynam_comprows'
+		_nwdynam_dropmata `__nwdynam_events' `__nwdynam_same' `__nwdynam_diff' `__nwdynam_sim' `__nwdynam_ego' `__nwdynam_alter' `__nwdynam_tertius' `__nwdynam_egoalterint1' `__nwdynam_egoalterint2' `__nwdynam_xcm' `__nwdynam_chg' `__nwdynam_comprows'
 		if `__nwdynam_bad0' > 0 {
 			di as error "{p 0 0 2}`__nwdynam_bad0' event(s) of `netname' have a sender or receiver that is not an actor of the network (a missing actor id, or an id that does not match a node label); drop these events before {cmd:nwset}.{p_end}"
 		}
@@ -1160,7 +1263,7 @@ program nwdynam, eclass
 		}
 		mata: mata drop __nwdynam_oord __nwdynam_orcv __nwdynam_ook __nwdynam_oi
 		if `__nwdynam_oppbad' > 0 {
-			_nwdynam_dropmata `__nwdynam_events' `__nwdynam_same' `__nwdynam_diff' `__nwdynam_sim' `__nwdynam_ego' `__nwdynam_alter' `__nwdynam_tertius' `__nwdynam_egoalterint1' `__nwdynam_egoalterint2' `__nwdynam_oppmat' `__nwdynam_chg' `__nwdynam_comprows'
+			_nwdynam_dropmata `__nwdynam_events' `__nwdynam_same' `__nwdynam_diff' `__nwdynam_sim' `__nwdynam_ego' `__nwdynam_alter' `__nwdynam_tertius' `__nwdynam_egoalterint1' `__nwdynam_egoalterint2' `__nwdynam_xcm' `__nwdynam_oppmat' `__nwdynam_chg' `__nwdynam_comprows'
 			di as error "{p 0 0 2}opportunities(): in `__nwdynam_oppbad' event(s) the realised receiver is not among the available actors (first: event `__nwdynam_oppfirst', receiver `__nwdynam_opprcv'); every event's receiver must be available.{p_end}"
 			error 198
 		}
@@ -1240,7 +1343,7 @@ program nwdynam, eclass
 		capture noisily mata: dynam_check_presence(`__nwdynam_comprows', `__nwdynam_events', `netobj'->get_nodenames(), `__nwdynam_chg')
 		if _rc {
 			local __nwdynam_crc = _rc
-			_nwdynam_dropmata `__nwdynam_events' `__nwdynam_same' `__nwdynam_diff' `__nwdynam_sim' `__nwdynam_ego' `__nwdynam_alter' `__nwdynam_tertius' `__nwdynam_egoalterint1' `__nwdynam_egoalterint2' `__nwdynam_chg' `__nwdynam_comprows'
+			_nwdynam_dropmata `__nwdynam_events' `__nwdynam_same' `__nwdynam_diff' `__nwdynam_sim' `__nwdynam_ego' `__nwdynam_alter' `__nwdynam_tertius' `__nwdynam_egoalterint1' `__nwdynam_egoalterint2' `__nwdynam_xcm' `__nwdynam_chg' `__nwdynam_comprows'
 			exit `__nwdynam_crc'
 		}
 	}
@@ -1276,6 +1379,8 @@ program nwdynam, eclass
 			exit 198
 		}
 	}
+	capture mata: mata drop __nwdynam_covxblob
+	if `__nwdynam_xcN' > 0 mata: __nwdynam_covxblob = (`__nwdynam_xcN' \ vec((`__nwdynam_xck' \ `__nwdynam_xca' \ `__nwdynam_xci')) \ vec(`__nwdynam_xcm''))
 	capture noisily {
 		if "`submodel'" == "choice" {
 			mata: DynamChoiceFitMulti(`__nwdynam_events', `nodes', (`__nwdynam_active'), `__nwdynam_same', `__nwdynam_diff', `__nwdynam_sim', `__nwdynam_alter', `__nwdynam_tertius', `__nwdynam_egoalterint1', `__nwdynam_egoalterint2', `__nwdynam_windowinertia', `__nwdynam_windowrecip', `__nwdynam_windowtertius', `__nwdynam_weightedinertia', `__nwdynam_weightedrecip', `__nwdynam_weightedindeg', `__nwdynam_weightedoutdeg', `__nwdynam_n1', `__nwdynam_oppmat', `__nwdynam_tiemat', `__nwdynam_chg', "__nwdynam_b", "__nwdynam_V", "__nwdynam_ll")
@@ -1304,11 +1409,12 @@ program nwdynam, eclass
 	local __nwdynam_rc = _rc
 	capture scalar drop __nwdynam_sequential
 	capture mata: mata drop __nwdynam_xblob
+	capture mata: mata drop __nwdynam_covxblob
 	capture scalar drop __nwdynam_xnew
 	if `__nwdynam_rc' {
 		if "`c(frame)'" != "`__nwdynam_frame'" capture frame change `__nwdynam_frame'
 		capture frame drop __nwdynam_native
-		_nwdynam_dropmata `__nwdynam_events' `__nwdynam_same' `__nwdynam_diff' `__nwdynam_sim' `__nwdynam_ego' `__nwdynam_alter' `__nwdynam_tertius' `__nwdynam_egoalterint1' `__nwdynam_egoalterint2' `__nwdynam_oppmat' `__nwdynam_tiemat' `__nwdynam_chg' `__nwdynam_comprows'
+		_nwdynam_dropmata `__nwdynam_events' `__nwdynam_same' `__nwdynam_diff' `__nwdynam_sim' `__nwdynam_ego' `__nwdynam_alter' `__nwdynam_tertius' `__nwdynam_egoalterint1' `__nwdynam_egoalterint2' `__nwdynam_xcm' `__nwdynam_oppmat' `__nwdynam_tiemat' `__nwdynam_chg' `__nwdynam_comprows'
 		capture matrix drop __nwdynam_b
 		capture matrix drop __nwdynam_V
 		capture scalar drop __nwdynam_ll
@@ -1317,7 +1423,7 @@ program nwdynam, eclass
 	// the fit's data stays in frame __nwdynam_fit for estat; add the actor labels and the event order to it (nothing of this is part of the estimation)
 	capture noisily mata: st_local("__nwdynam_fitid", dynam_fit_meta(`netobj'->get_nodenames(), `__nwdynam_events'))
 	if _rc local __nwdynam_fitid ""
-	mata: mata drop `__nwdynam_events' `__nwdynam_same' `__nwdynam_diff' `__nwdynam_sim' `__nwdynam_ego' `__nwdynam_alter' `__nwdynam_tertius' `__nwdynam_egoalterint1' `__nwdynam_egoalterint2' `__nwdynam_oppmat' `__nwdynam_tiemat' `__nwdynam_chg'
+	mata: mata drop `__nwdynam_events' `__nwdynam_same' `__nwdynam_diff' `__nwdynam_sim' `__nwdynam_ego' `__nwdynam_alter' `__nwdynam_tertius' `__nwdynam_egoalterint1' `__nwdynam_egoalterint2' `__nwdynam_xcm' `__nwdynam_oppmat' `__nwdynam_tiemat' `__nwdynam_chg'
 
 	tempname b V
 	matrix `b' = __nwdynam_b
