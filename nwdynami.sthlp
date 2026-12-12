@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.13.2  10dec2026 author: Thomas Grund}{...}
+{* *! version 1.14.0  12dec2026 author: Thomas Grund}{...}
 {vieweralsosee "nwdynam" "help nwdynam"}{...}
 {viewerjumpto "Syntax" "nwdynami##syntax"}{...}
 {viewerjumpto "Effects" "nwdynami##effects"}{...}
@@ -106,4 +106,4 @@ conditional logit over the candidate groups; the log likelihood, standard errors
 {pstd}Elmer, T., K. Chaitanya, P. Purwar, and C. Stadtfeld. 2019. The validity of RFID badges measuring face-to-face interactions. Behavior Research Methods 51(5): 2120-2138.{p_end}
 
 {hline}
-{pstd}{it:nwdynam version 1.13.2, 10 December 2026}{p_end}{* nwversion}
+{pstd}{it:nwdynam version 1.14.0, 12 December 2026}{p_end}{* nwversion}

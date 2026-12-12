@@ -1,6 +1,6 @@
 # NOTICE
 
-<!--version-->**Version 1.13.2** (released 10 December 2026)<!--/version-->
+<!--version-->**Version 1.14.0** (released 12 December 2026)<!--/version-->
 
 nwdynam is Copyright (C) 2026 Thomas U. Grund and is distributed under the GNU General Public License, version 3 (file `LICENSE`).
 

@@ -3,7 +3,9 @@
 All notable changes to nwdynam are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project uses [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.14.0] - 2026-12-12
+
+Requires core 3.52.0 or later (unchanged). The compiled plugin has protocol 8; the Linux and Windows plugins are rebuilt by CI, until then those platforms stop with r(3495) for fits that use a list of variables in an option (all other fits still run).
 
 ### Added
 - **Several variables in one covariate option.** `same()`, `diff()`, `sim()`, `alter()`, `ego()` and `tertius()` take a list of numeric variables (`same()` also string variables), one effect per variable with its own coefficient and its own row in the output, as goldfish repeats an effect with another variable: `nwdynam net, inertia alter(gender status) same(country field)`. With more than one variable in an option the coefficients are named `option_variable` (`alter_gender`, `alter_status`, ...; cut at 32 characters); with one variable the name, the numbers (e(b), e(V), log likelihood) and the output are exactly those of 1.13.2. The first variable of a list takes the place of the option among the effects, the further variables follow behind all other effects. A variable twice in one list is refused (error 198), the same variable under two options is allowed. All sub-models (choice, rate also with `intercept`, choice_coordination), two-mode networks (`alter()`, `ego()`, `tertius()`), `change()` (any variable of a list), `controls()`, `opportunities()` with `oppframe()`, `present()`, `ignorerep(tertius)`, `tertiusagg()`, `fix()` (by the coefficient name), `estat` and `nwdynamsim` work with lists. `tertiuswindow()` needs a `tertius()` with one variable. At most 24 variables beyond the first of each option per call. `egoalterint()` stays at exactly two variables.
