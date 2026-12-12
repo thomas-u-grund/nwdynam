@@ -1,4 +1,4 @@
-*! version 1.14.0  12dec2026 nwdynampool: prepare several event sequences for one pooled nwdynam fit
+*! version 1.14.1  12dec2026 nwdynampool: prepare several event sequences for one pooled nwdynam fit
 * Copyright (C) 2026 Thomas U. Grund
 * nwdynampool is free software under the GNU General Public License, version 3 (file LICENSE).
 capture program drop nwdynampool

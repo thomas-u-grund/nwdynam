@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.14.0  12dec2026 author: Thomas Grund}{...}
+{* *! version 1.14.1  12dec2026 author: Thomas Grund}{...}
 {vieweralsosee "nwdynam" "help nwdynam"}{...}
 {vieweralsosee "nwdynampool" "help nwdynampool"}{...}
 {title:Title}
@@ -44,4 +44,4 @@ The event network {bf:chg_}{it:variablename} is made for each, in a frame called
 {pstd}Thomas U. Grund
 
 {hline}
-{pstd}{it:nwdynam version 1.14.0, 12 December 2026}{p_end}{* nwversion}
+{pstd}{it:nwdynam version 1.14.1, 12 December 2026}{p_end}{* nwversion}

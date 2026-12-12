@@ -349,3 +349,34 @@ rcof "nwdynam net, inertia alter(x y) inertiawindow(5)" 198
 quietly nwdynam net, inertia alter(x y)
 assert "`e(effects)'" == "inertia alter_x alter_y"
 di as result "PASS: two-mode rules for lists"
+
+* ---- 5. the note which variable a one-variable covariate term stands for (names unchanged; e(covvars); output line; replay)
+mcload m01 0 1
+quietly nwdynam net, inertia same(g) alter(x)
+assert "`e(effects)'" == "inertia same alter"
+assert "`e(covvars)'" == "same=g alter=x"
+tempfile nlog
+quietly log using `"`nlog'"', text replace name(covnote)
+nwdynam net, inertia same(g) alter(x)
+estimates replay
+quietly log close covnote
+tempname fh
+local found 0
+file open `fh' using `"`nlog'"', read text
+file read `fh' line
+while r(eof) == 0 {
+	if strpos(`"`line'"', "Covariate terms: same = g; alter = x.") local ++found
+	file read `fh' line
+}
+file close `fh'
+assert `found' == 2
+* several variables: no note for that option, the note for the others; none at all without covariate options
+quietly nwdynam net, inertia same(g h) alter(x)
+assert "`e(covvars)'" == "alter=x"
+quietly nwdynam net, inertia
+assert "`e(covvars)'" == ""
+* rate and choice_coordination
+mcload m04 0 1
+quietly nwdynam net, submodel(rate) indeg ego(x) tertius(x z)
+assert "`e(covvars)'" == "ego=x"
+di as result "PASS: covariate-term note (e(covvars), header line, replay)"

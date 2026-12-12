@@ -1,4 +1,4 @@
-*! version 1.14.0  12dec2026 nwdynam
+*! version 1.14.1  12dec2026 nwdynam
 * Copyright (C) 2026 Thomas U. Grund
 * This file is part of nwdynam, a Stata package derived from the R package 'goldfish' (James Hollway, Christoph Stadtfeld, Marion Hoffman, Alvaro Uzaheta and contributors; GPL (>= 3)).
 * nwdynam is free software: you can redistribute it and/or modify it under the terms of the GNU General
@@ -1124,6 +1124,14 @@ program nwdynam, eclass
 
 	// several variables in a covariate option: the effect slot of the option gets the name effect_variable, and every other
 	// variable of the list its own coefficient effect_variable, behind the other effects (a single variable keeps the plain name)
+	// the coefficient of a covariate option with one variable is named after the option only (same, alter, ...); e(covvars) says
+	// which variable it stands for (option=variable), shown under the header
+	local __nwdynam_covvars ""
+	foreach __nwdynam_o in same diff sim ego alter tertius {
+		if `: word count `__nwdynam_all_`__nwdynam_o''' == 1 {
+			local __nwdynam_covvars "`__nwdynam_covvars' `__nwdynam_o'=`__nwdynam_all_`__nwdynam_o''"
+		}
+	}
 	local __nwdynam_xck ""
 	local __nwdynam_xca ""
 	local __nwdynam_xci ""
@@ -1437,11 +1445,12 @@ program nwdynam, eclass
 
 	ereturn post `b' `V', obs(`nevents')
 	ereturn local cmd "nwdynam"
-	ereturn local version "1.14.0"
+	ereturn local version "1.14.1"
 	ereturn local title "`__nwdynam_title'"
 	ereturn local depvar "`netname'"
 	ereturn local submodel "`submodel'"
 	ereturn local effects "`=trim("`__nwdynam_collabs'")'"
+	ereturn local covvars "`=trim("`__nwdynam_covvars'")'"
 	ereturn scalar N = `nevents'
 	ereturn scalar nodes = `nodes'
 	ereturn scalar ll = `__nwdynam_ll'
@@ -1502,6 +1511,14 @@ program _nwdynam_display
 	if e(ntimes) < e(N) {
 		if "`e(ties)'" == "sequential" di as text "{p 0 0 2}Note: " as result e(N) - e(ntimes) as text " events share a time point; processed one after another (option sequential).{p_end}"
 		else di as text "{p 0 0 2}Note: " as result e(N) - e(ntimes) as text " events share a time point with an earlier event; events with equal times are simultaneous (as in goldfish).{p_end}"
+	}
+	if "`e(covvars)'" != "" {
+		local __cv2 ""
+		foreach __t in `e(covvars)' {
+			local __b : subinstr local __t "=" " = "
+			local __cv2 `"`__cv2'`=cond("`__cv2'" == "", "", "; ")'`__b'"'
+		}
+		di as text "{p 0 0 2}Covariate terms: " as result "`__cv2'" as text ".{p_end}"
 	}
 	if "`e(present)'`e(compchange)'" != "" {
 		di as text "{p 0 0 2}Composition change: " as result e(ncompchange) as text " join/leave events" ///

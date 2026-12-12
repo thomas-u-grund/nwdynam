@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.14.0  12dec2026 author: Thomas Grund}{...}
+{* *! version 1.14.1  12dec2026 author: Thomas Grund}{...}
 {marker topic}
 {helpb nwtopical##models:Statistical models (separate packages)}
 
@@ -671,8 +671,8 @@ For example, gender and status as covariates of the candidate receiver, and coun
 
 {pstd}
 The coefficients are named {it:option}_{it:variable} ({cmd:alter_gender}, {cmd:alter_status}, {cmd:same_country}, {cmd:same_field}) as soon as
-an option has more than one variable; with one variable the name stays {cmd:alter}, {cmd:same}, as before, and the numbers are
-those of a call with a single variable. The first variable of a list takes the place of the option among the other effects; the
+an option has more than one variable; with one variable the name is just {cmd:alter}, {cmd:same}, and the output
+says which variable it stands for in a line under the header ({cmd:Covariate terms: same = country; alter = gender}, also in {bf:e(covvars)}). The first variable of a list takes the place of the option among the other effects; the
 other variables follow after all the other effects, in the order of the options {opt same()}, {opt diff()}, {opt sim()},
 {opt alter()}, {opt ego()}, {opt tertius()} and of the lists. Names longer than 32 characters are cut. A variable twice in one list
 is refused (error 198); the same variable under two options is fine ({cmd:alter(x) diff(x)}), also {cmd:same(g) alter(g)}.
@@ -943,6 +943,7 @@ elapsed time between events, not just their order (combining {opt intercept} wit
 {synopt:{bf:e(depvar)}}name of the event network fit{p_end}
 {synopt:{bf:e(submodel)}}{bf:choice}, {bf:rate} or {bf:choice_coordination}{p_end}
 {synopt:{bf:e(effects)}}space-separated list of the effects actually fit, in their fixed order (a covariate option with several variables: {it:option}_{it:variable}){p_end}
+{synopt:{bf:e(covvars)}}the covariate options with one variable and their variable, {it:option}{bf:=}{it:variable} pairs separated by spaces (for example {bf:same=hiphop alter=gender}); empty when there are none{p_end}
 {synopt:{bf:e(ncompchange)}}number of join/leave events (only with {opt present()} or {opt compchange()}){p_end}
 {synopt:{bf:e(compchange)}}name of the join/leave network; {bf:e(present)} the variable of the presence at the start{p_end}
 {synopt:{bf:e(ties)}}{bf:none} (all times distinct), {bf:simultaneous} or {bf:sequential} (option){p_end}
@@ -1024,4 +1025,4 @@ Then read {browse "https://nwcommands.org/nwdynam/tutorial-1-first-dynam/":nwdyn
 {p 4 14 2}Help: {help nwdynam_estat}, {help nwset}, {help nwattime}, {help nwrem}, {help nwergm}, {help nwsaom}{p_end}
 
 {hline}
-{pstd}{it:nwdynam version 1.14.0, 12 December 2026}{p_end}{* nwversion}
+{pstd}{it:nwdynam version 1.14.1, 12 December 2026}{p_end}{* nwversion}

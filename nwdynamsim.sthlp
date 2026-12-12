@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.14.0  12dec2026 author: Thomas Grund}{...}
+{* *! version 1.14.1  12dec2026 author: Thomas Grund}{...}
 {vieweralsosee "nwdynam" "help nwdynam"}{...}
 {vieweralsosee "nwdynam_estat" "help nwdynam_estat"}{...}
 {title:Title}
@@ -49,4 +49,4 @@ steps of {opt step()} time units, so these simulations are approximations that i
 {pstd}Thomas U. Grund
 
 {hline}
-{pstd}{it:nwdynam version 1.14.0, 12 December 2026}{p_end}{* nwversion}
+{pstd}{it:nwdynam version 1.14.1, 12 December 2026}{p_end}{* nwversion}

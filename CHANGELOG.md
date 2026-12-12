@@ -3,6 +3,11 @@
 All notable changes to nwdynam are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project uses [Semantic Versioning](https://semver.org/).
 
+## [1.14.1] - 2026-12-12
+
+### Changed
+- The output now says which variable a covariate term with one variable stands for. With one variable in `same()`, `diff()`, `sim()`, `alter()`, `ego()` or `tertius()` the coefficient is named after the option only (`same`, `alter`); a line under the header lists the variables (`Covariate terms: same = hiphop; alter = gender`), also after `estimates replay`, and `e(covvars)` holds them (`same=hiphop alter=gender`). Coefficient names, `e(b)`, `e(V)` and the log likelihood are unchanged.
+
 ## [1.14.0] - 2026-12-12
 
 Requires core 3.52.0 or later (unchanged). The compiled plugin has protocol 8; the Linux and Windows plugins are rebuilt by CI, until then those platforms stop with r(3495) for fits that use a list of variables in an option (all other fits still run).
