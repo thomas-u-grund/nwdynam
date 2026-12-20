@@ -3,6 +3,11 @@
 All notable changes to nwdynam are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project uses [Semantic Versioning](https://semver.org/).
 
+## [1.14.2] - 2026-12-20
+
+### Changed
+- Rebuilt for nwcommands 3.60.0 (the core Mata library changed); requires core 3.60.0 or later. No change of results or syntax.
+
 ## [1.14.1] - 2026-12-12
 
 ### Changed

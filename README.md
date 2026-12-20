@@ -1,6 +1,6 @@
 # nwdynam
 
-<!--version-->**Version 1.14.1** (released 12 December 2026)<!--/version-->
+<!--version-->**Version 1.14.2** (released 20 December 2026)<!--/version-->
 
 Dynamic network actor models (DyNAM) for Stata, after the R package `goldfish`. Part of the [nwcommands](https://nwcommands.org) family of Stata packages for network analysis.
 
@@ -23,7 +23,7 @@ Install the core package first, then nwdynam (Stata 17 or later; Stata/BE is eno
 . net install nwdynam, from(https://raw.githubusercontent.com/thomas-u-grund/nwdynam/main/) replace
 ```
 
-`nwdynam` needs nwcommands (core) version 3.52.0 or later. `nwinstall, modelpkg(nwdynam)` installs it from within the core, and `nwinstall, everything` installs the core and all seven model packages. For a given release, point `from()` at its tag, for example `from(https://raw.githubusercontent.com/thomas-u-grund/nwdynam/vX.Y.Z/)` (the tags are listed under Releases). `nwdynam version` shows the package, core and plugin versions. The package ships compiled plugins for macOS, Linux and Windows, with the C source in `native/`; if a plugin or the Mata library does not load in your Stata, `nwinstall, buildplugin(nwdynam)` and `nwinstall, buildmata(nwdynam)` rebuild them.
+`nwdynam` needs nwcommands (core) version 3.60.0 or later. `nwinstall, modelpkg(nwdynam)` installs it from within the core, and `nwinstall, everything` installs the core and all seven model packages. For a given release, point `from()` at its tag, for example `from(https://raw.githubusercontent.com/thomas-u-grund/nwdynam/vX.Y.Z/)` (the tags are listed under Releases). `nwdynam version` shows the package, core and plugin versions. The package ships compiled plugins for macOS, Linux and Windows, with the C source in `native/`; if a plugin or the Mata library does not load in your Stata, `nwinstall, buildplugin(nwdynam)` and `nwinstall, buildmata(nwdynam)` rebuild them.
 
 ## Example
 
